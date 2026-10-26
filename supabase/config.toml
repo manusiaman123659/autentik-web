@@ -1,0 +1,15 @@
+# Konfigurasi minimal untuk Supabase CLI di local development dan CI/CD.
+# Pengaturan hosted Auth/API tetap dikelola di Supabase Dashboard; workflow deploy
+# hanya menjalankan file berurutan di supabase/migrations dan tidak menjalankan seed.
+project_id = "autentik-web"
+
+[db]
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
