@@ -116,9 +116,68 @@ secrets pada Environment `production`:
 | `VPS_SSH_PRIVATE_KEY` | Environment `production` | Private key khusus deployment, bukan password SSH |
 | `VPS_KNOWN_HOSTS` | Environment `production` | Baris known-host VPS yang fingerprint-nya sudah diverifikasi |
 
-Jangan mengambil `VPS_KNOWN_HOSTS` tanpa memverifikasi fingerprint host melalui
-kanal tepercaya. Untuk port 22, format dapat diperoleh dengan `ssh-keyscan -H
-<host>`; untuk port non-standar gunakan `ssh-keyscan -H -p <port> <host>`.
+#### Mendapatkan `VPS_KNOWN_HOSTS`
+
+`VPS_KNOWN_HOSTS` berisi public host key milik server SSH, bukan public key dari
+deployment key. Buat nilainya dari komputer lokal yang tepercaya, lalu cocokkan
+fingerprint-nya dengan host key yang dibaca langsung dari console VPS. Jangan
+memercayai hasil `ssh-keyscan` sebelum fingerprint tersebut cocok.
+
+1. Di komputer lokal, isi hostname/IP dan port yang sama dengan secret
+   `VPS_HOST` dan `VPS_PORT`, lalu ambil host key ED25519:
+
+   ```bash
+   VPS_HOST="203.0.113.10"
+   VPS_PORT="22"
+
+   ssh-keyscan -H -t ed25519 -p "$VPS_PORT" "$VPS_HOST" > vps_known_hosts
+   test -s vps_known_hosts
+   ssh-keygen -lf vps_known_hosts
+   ```
+
+   Ganti contoh IP tersebut dengan hostname atau IP VPS production. Opsi `-p`
+   tetap dipakai untuk port `22` maupun port non-standar agar perintahnya
+   konsisten.
+
+2. Masuk ke console VPS melalui panel provider atau kanal tepercaya lain, lalu
+   tampilkan fingerprint host key yang sama:
+
+   ```bash
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+   ```
+
+3. Bandingkan nilai `SHA256:...`, ukuran key, dan algoritma `ED25519` dari kedua
+   perintah. Lanjutkan hanya jika semuanya cocok. Bagian komentar di akhir output
+   boleh berbeda. Jika file ED25519 tidak ada, gunakan algoritma host key yang
+   memang dikonfigurasi oleh SSH server dan pakai algoritma yang sama pada
+   `ssh-keyscan`.
+
+4. Lihat nilai yang akan disimpan:
+
+   ```bash
+   cat vps_known_hosts
+   ```
+
+   Salin seluruh output apa adanya, termasuk awalan `|1|...` dari hostname yang
+   di-hash. Jika perintah menghasilkan lebih dari satu baris yang sudah
+   diverifikasi, simpan seluruh baris tersebut dalam satu secret.
+
+5. Simpan sebagai environment secret `VPS_KNOWN_HOSTS` pada Environment
+   `production`. Bisa melalui pengaturan repository GitHub, atau dari root
+   repository dengan GitHub CLI yang sudah login:
+
+   ```bash
+   gh secret set VPS_KNOWN_HOSTS --env production < vps_known_hosts
+   gh secret list --env production
+   ```
+
+   Perintah `list` hanya memastikan nama secret tersedia; GitHub tidak akan
+   menampilkan kembali nilainya.
+
+Jika VPS di-reinstall atau host key SSH sengaja dirotasi, workflow akan gagal
+dengan pesan verifikasi host. Ulangi proses di atas dan perbarui secret setelah
+fingerprint baru diverifikasi. Jangan mengatasi kegagalan tersebut dengan
+menonaktifkan `StrictHostKeyChecking`.
 
 ### Persiapan satu kali di VPS
 
