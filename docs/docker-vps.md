@@ -116,7 +116,7 @@ secrets pada Environment `production`:
 | `VPS_SSH_PRIVATE_KEY` | Environment `production` | Private key khusus deployment, bukan password SSH |
 | `VPS_KNOWN_HOSTS` | Environment `production` | Baris known-host VPS yang fingerprint-nya sudah diverifikasi |
 
-#### Mendapatkan `VPS_KNOWN_HOSTS`
+#### Mendapatkan `VPS_KNOWN_HOSTS` 
 
 `VPS_KNOWN_HOSTS` berisi public host key milik server SSH, bukan public key dari
 deployment key. Buat nilainya dari komputer lokal yang tepercaya, lalu cocokkan
