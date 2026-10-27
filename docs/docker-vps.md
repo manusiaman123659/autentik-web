@@ -198,29 +198,89 @@ di checkout VPS. File `.env.docker` tetap lokal karena di-ignore oleh Git.
 
 ### Bootstrap riwayat migration Supabase
 
-`supabase db push` membandingkan nama file di `supabase/migrations` dengan tabel
-`supabase_migrations.schema_migrations`. Karena sebagian migration project ini
-sebelumnya mungkin dijalankan lewat SQL Editor, deployment pertama dapat berhenti
-di langkah `Show migration status` atau dry-run apabila riwayat remote belum
-selaras.
+Riwayat lama `0001`–`0068` dahulu diterapkan sebagian melalui SQL Editor, tetapi
+tabel `supabase_migrations.schema_migrations` production kosong. Karena schema
+live juga tidak identik dengan hasil replay file lama, menandai semua versi lama
+sebagai applied atau menjalankannya ulang sama-sama tidak aman.
 
-Jangan otomatis menandai semua migration sebagai applied. Periksa dulu bahwa
-setiap perubahan SQL lama memang sudah ada di database production. Hanya untuk
-versi yang sudah diverifikasi, selaraskan history dari workstation tepercaya:
+Project ini sudah di-baseline ulang:
 
-```bash
-supabase login
-supabase link --project-ref <project-ref>
-supabase migration list --linked
-supabase migration repair --linked --status applied <versi-yang-sudah-diverifikasi>
-supabase migration list --linked
-supabase db push --linked --dry-run
-```
+- `supabase/migrations/20261027151100_production_baseline.sql` adalah snapshot
+  schema-only production pada 27 Oktober 2026;
+- `supabase/migrations/20261027152000_production_bootstrap_forward.sql` adalah
+  perubahan forward yang benar-benar harus dijalankan. Migration ini memulihkan
+  trigger signup dan policy Storage, memastikan konfigurasi bucket, serta
+  membuat profile `customer` hanya untuk auth user yang belum punya profile;
+- file `0001`–`0068` disimpan di `supabase/migrations_legacy/` hanya untuk audit
+  dan tidak dibaca oleh Supabase CLI.
 
-`migration repair` hanya mengubah tabel history dan tidak menjalankan SQL. Setelah
-bootstrap ini selesai, jangan lagi mengubah schema production melalui Dashboard
-atau SQL Editor. Semua perubahan berikutnya harus berupa file migration baru dan
-akan diterapkan otomatis ketika masuk ke `main`.
+Lakukan bootstrap berikut tepat satu kali. Jangan rerun workflow sebelum langkah
+ini selesai.
+
+1. Pastikan backup production terbaru tersedia di Supabase Dashboard pada
+   **Database > Backups**. Catat waktu backup yang akan digunakan. Jika plan tidak
+   menyediakan backup terkelola, buat logical backup sebelum melanjutkan.
+
+2. Dari checkout yang berisi baseline, gunakan CLI yang sama dengan workflow dan
+   link ke project production:
+
+   ```bash
+   npx supabase@2.122.0 --version
+   npx supabase@2.122.0 login
+   npx supabase@2.122.0 link --project-ref <project-ref>
+   npx supabase@2.122.0 migration list --linked
+   ```
+
+   `project-ref` terlihat pada URL Dashboard
+   `https://supabase.com/dashboard/project/<project-ref>`. Jangan menaruh access
+   token atau password database di `.env.docker`.
+
+3. Pastikan kolom remote masih kosong. Kemudian tandai **hanya baseline** sebagai
+   applied. Perintah ini hanya menulis metadata migration; baseline tidak boleh
+   dieksekusi pada production karena objeknya sudah ada:
+
+   ```bash
+   npx supabase@2.122.0 migration repair \
+     --linked \
+     --status applied \
+     20261027151100
+   ```
+
+   Jangan menandai `20261027152000` sebagai applied. Jangan menandai versi dari
+   `migrations_legacy/` satu per satu.
+
+4. Periksa rencana sebelum apply:
+
+   ```bash
+   npx supabase@2.122.0 migration list --linked
+   npx supabase@2.122.0 db push --linked --dry-run --skip-vault
+   ```
+
+   Dry-run harus menampilkan tepat satu migration pending:
+   `20261027152000_production_bootstrap_forward.sql`. Jika baseline ikut pending,
+   berhenti—jangan menjalankan `db push`.
+
+5. Apply migration forward, lalu verifikasi history dan dry-run ulang:
+
+   ```bash
+   npx supabase@2.122.0 db push --linked --yes --skip-vault
+   npx supabase@2.122.0 migration list --linked
+   npx supabase@2.122.0 db push --linked --dry-run --skip-vault
+   ```
+
+   Hasil akhir harus memperlihatkan versi `20261027151100` dan
+   `20261027152000` pada local serta remote, lalu dry-run menyatakan database
+   up-to-date.
+
+6. Rerun workflow GitHub Actions yang gagal. Job migration akan memeriksa status
+   dan dry-run sebelum apply, lalu deploy VPS hanya berjalan setelah migration
+   sukses.
+
+Jangan memakai `db reset --linked` pada production. Jangan menjalankan `db pull`
+untuk bootstrap history: pada Supabase CLI 2.122.0 perintah tersebut dapat
+langsung merekam baseline sebagai applied. Setelah bootstrap, seluruh perubahan
+schema wajib berupa migration timestamp baru di `supabase/migrations/` dan tidak
+boleh dilakukan manual melalui Dashboard/SQL Editor.
 
 ### Kompatibilitas migration saat deploy
 

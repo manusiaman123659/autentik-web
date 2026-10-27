@@ -28,7 +28,7 @@ function loader(mocks = new Map()) {
   };
 }
 async function main() {
-  for (const file of ['lib/product-translations.ts', 'lib/validations/productTranslationSchema.ts', 'lib/product-translation-data.ts', 'lib/actions/productTranslations.ts', 'supabase/migrations/0066_product_translation_foundation.sql']) {
+  for (const file of ['lib/product-translations.ts', 'lib/validations/productTranslationSchema.ts', 'lib/product-translation-data.ts', 'lib/actions/productTranslations.ts', 'supabase/migrations_legacy/0066_product_translation_foundation.sql']) {
     equal(fs.existsSync(path.join(root, file)), true, 'Required foundation artifact: ' + file);
   }
   const load = loader();
@@ -190,7 +190,7 @@ function sourceSupportChecks(load, source) {
   equal(mapper({ ...source, specs: legacy.specs }, 'b2b_system').specs, legacy.specs, 'Actual ProductForm does not add default JSON fields to legacy records');
 }
 function migrationChecks() {
-  const sql = fs.readFileSync(path.join(root, 'supabase/migrations/0066_product_translation_foundation.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0066_product_translation_foundation.sql'), 'utf8');
   for (const required of ['translation_source_revision', 'ON DELETE CASCADE', 'UNIQUE (product_id, locale)', 'ENABLE ROW LEVEL SECURITY', "public.has_cms_capability('operations')", "SET search_path = ''", 'IS DISTINCT FROM', 'FOR UPDATE', "NOTIFY pgrst, 'reload schema'", 'public.audit_log']) equal(sql.includes(required), true, 'Migration static contract ' + required);
   equal(/INSERT\s+INTO\s+public\.product_translations\s*\([^)]*\)\s*VALUES/i.test(sql), true, 'Guarded insert exists, not seed assertion');
   const publicPolicy = sql.slice(sql.indexOf('CREATE POLICY product_translations_public_select'), sql.indexOf('CREATE POLICY product_translations_operational_select'));
@@ -215,7 +215,7 @@ function translationFunctions(sql) {
   return result;
 }
 function compareDeployed(file) {
-  const baseline = translationFunctions(fs.readFileSync(path.join(root, 'supabase/migrations/0066_product_translation_foundation.sql'), 'utf8'));
+  const baseline = translationFunctions(fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0066_product_translation_foundation.sql'), 'utf8'));
   const deployed = translationFunctions(fs.readFileSync(file, 'utf8'));
   equal([...deployed.keys()], [...baseline.keys()], 'Exact three deployed RPCs');
   for (const [name, definition] of baseline) {
@@ -237,9 +237,9 @@ function compareDeployed(file) {
   console.log('DEPLOYED PRECHECK: PASS — all statements, messages, defaults and function attributes match 0066.');
 }
 function hotfixChecks() {
-  const original = fs.readFileSync(path.join(root, 'supabase/migrations/0066_product_translation_foundation.sql'));
+  const original = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0066_product_translation_foundation.sql'));
   equal(createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${original.length}\0`), original])).digest('hex'), '52110d1ec292745153cb1febf6db5fff57056bbd', 'Applied 0066 remains byte-for-byte unchanged');
-  const sql = fs.readFileSync(path.join(root, 'supabase/migrations/0067_product_translation_conflict_sqlstates.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0067_product_translation_conflict_sqlstates.sql'), 'utf8');
   const before = translationFunctions(original.toString()); const after = translationFunctions(sql);
   const fingerprintExpression = sql.match(/IF (pg_catalog\.md5\([\s\S]*?\)) IS DISTINCT FROM v_expected\.body_md5/)[1];
   const normalizedExpression = String.raw`pg_catalog.md5(pg_catalog.replace(pg_catalog.replace(v_proc.prosrc, E'\r\n', E'\n'), E'\r', E'\n'))`;
