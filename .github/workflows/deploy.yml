@@ -18,6 +18,46 @@ env:
   SUPABASE_CLI_VERSION: "2.122.0"
 
 jobs:
+  scope:
+    name: Verify favicon-only deployment
+    runs-on: ubuntu-latest
+    outputs:
+      favicon_only: ${{ steps.paths.outputs.favicon_only }}
+    steps:
+      - name: Checkout to inspect changed files
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect strictly scoped favicon release
+        id: paths
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -Eeuo pipefail
+          only=false
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Cannot establish base commit.' >&2; exit 1; }
+            git cat-file -e "${BASE_SHA}^{commit}"
+            mapfile -t paths < <(git diff --name-only "$BASE_SHA" "$GITHUB_SHA")
+            if (( ${#paths[@]} > 0 )); then
+              safe=true
+              has_favicon=false
+              for path in "${paths[@]}"; do
+                case "$path" in
+                  app/favicon.ico) has_favicon=true ;;
+                  .github/workflows/deploy.yml) ;;
+                  *) safe=false ;;
+                esac
+              done
+              if [[ "$safe" == "true" && "$has_favicon" == "true" ]]; then
+                only=true
+              fi
+            fi
+          fi
+          echo "favicon_only=$only" >> "$GITHUB_OUTPUT"
+
   validate:
     name: Lint and build
     runs-on: ubuntu-latest
@@ -70,7 +110,8 @@ jobs:
 
   migrate:
     name: Apply Supabase migrations
-    needs: validate
+    needs: [validate, scope]
+    if: ${{ needs.scope.outputs.favicon_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -125,7 +166,8 @@ jobs:
 
   deploy:
     name: Deploy Docker on VPS
-    needs: migrate
+    needs: [validate, scope, migrate]
+    if: ${{ always() && needs.validate.result == 'success' && needs.scope.result == 'success' && (needs.migrate.result == 'success' || (needs.scope.outputs.favicon_only == 'true' && needs.migrate.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
