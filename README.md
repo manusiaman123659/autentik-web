@@ -14,7 +14,7 @@ Prasyarat:
 ```bash
 npm ci
 npm run dev
-```
+``` 
 
 Buka <http://localhost:3000>. Sebelum membuat pull request, jalankan:
 
