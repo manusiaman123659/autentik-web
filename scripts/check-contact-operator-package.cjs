@@ -63,7 +63,8 @@ test('source loader materializes real historical Git blobs and rejects raw/artif
       { security: 3, 'contact-a': 4, 'contact-b': 5 }[mode]);
   }
   assert.throws(() => runtime.source(context(), reader(manifest.historicalPrerequisites[0].path)), /HISTORICAL_RAW_HASH/);
-  assert.throws(() => runtime.source(context(), reader(manifest.catalogQuery.path)), /SQL_ARTIFACT_HASH/);
+  assert.throws(() => runtime.source(context(), reader(manifest.catalogQuery.path)), /PRESERVED_SQL_BYTES/);
+  assert.throws(() => runtime.source(context(), reader(manifest.bridge0071.prepare.path)), /BRIDGE_ARTIFACT_HASH/);
   const wrongManifest = context(); wrongManifest.auth.manifestSha256 = '0'.repeat(64);
   assert.throws(() => runtime.source(wrongManifest, reader()), /MANIFEST_HASH/);
   const wrongImageHelper = context(); wrongImageHelper.auth.deploymentScriptSha256 = '0'.repeat(64);
@@ -207,9 +208,8 @@ test('manifest distinguishes provenance from unissued production authority and p
     assert.equal(hash(read(spec.path)), spec.sha256, 'Executable artifact hash: ' + spec.path);
   }
   assert.equal(manifest.githubActionsProductionExecution, false);
-  for (const spec of [...Object.values(manifest.releases).flatMap(r => r.migrations),
-    manifest.operatorCheckpoint.entrypoint, manifest.operatorCheckpoint.include, manifest.catalogQuery]) {
-    const file = spec.source || spec.path;
+  for (const spec of manifest.preservedReviewedSql) {
+    const file = spec.path;
     assert.equal(hash(read(file)), spec.sha256, 'Reviewed SQL hash: ' + file);
     assert.deepEqual(read(file), git('show', 'c260548d54e6ff5f7aa781932a0be090a92c3214:' + file));
   }

@@ -1,5 +1,10 @@
 # Release 1 — paket operator final
 
+> **Integrasi0071 terbaru:** ikuti `CONTACT-0071-OPERATOR-INTEGRATION.md` dan manifest.
+> Prepare/finalize sekarang action signed terpisah, CONTACT B memakai versi baru
+> `20261104133255`, dan deploy memerlukan action terpisah. Bagian tahapan/katalog
+> lama di bawah adalah provenance paket sebelum integrasi0071, bukan instruksi execution.
+
 Status: source paket dapat diverifikasi offline; **bukan authorization production**.
 Kandidat memakai base `28413fa257401a16f177585120dd6582de26c538` dan enam SQL
 Contact/security reviewed dari `c260548d54e6ff5f7aa781932a0be090a92c3214` tanpa perubahan.

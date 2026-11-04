@@ -18,14 +18,15 @@ function canonical(value) {
   const sort = v => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort(v[k])])) : v;
   return JSON.stringify(sort(value));
 }
-function signature(payloadFile, signatureFile, keyFile) {
+function signedEnvelope(payloadFile, signatureFile, keyFile) {
   const bytes = fs.readFileSync(payloadFile); need(bytes.length <= 32768, 'AUTH_SIZE');
   const pem = fs.readFileSync(keyFile, 'utf8'); need(pem.startsWith('-----BEGIN PUBLIC KEY-----') && !pem.includes('PRIVATE KEY'), 'PUBLIC_KEY_ONLY');
   const key = crypto.createPublicKey(pem); need(key.asymmetricKeyType === 'ed25519', 'SIGNER_ALGORITHM');
   const sig = fs.readFileSync(signatureFile); need(sig.length === 64 && crypto.verify(null, bytes, key, sig), 'SIGNATURE');
   const value = JSON.parse(bytes.toString('utf8')); need(value && typeof value === 'object' && !Array.isArray(value) && Buffer.from(canonical(value)).equals(bytes), 'CANONICAL_AUTH_REQUIRED');
-  return value;
+  return { value, bytes, signature: sig };
 }
+function signature(payloadFile, signatureFile, keyFile) { return signedEnvelope(payloadFile, signatureFile, keyFile).value; }
 function launch(argv) {
   need(argv.length === 8 && argv[0] === '--source' && argv[2] === '--authorization' && argv[4] === '--signature' && argv[6] === '--key-id', 'ARGUMENTS');
   const source = fs.realpathSync(argv[1]); const home = fs.realpathSync(__dirname);
@@ -41,9 +42,12 @@ function launch(argv) {
   const signer = policy.signers?.[argv[7]];
   need(signer && typeof signer.principalId === 'string' && signer.principalId && signer.principalId !== policy.operatorId, 'INDEPENDENT_SIGNER');
   signer.publicKeyFile = external(source, signer.publicKeyFile); need(digest(signer.publicKeyFile) === signer.sha256, 'SIGNER_PIN');
-  const auth = signature(authorizationFile, signatureFile, signer.publicKeyFile);
+  const envelope = signedEnvelope(authorizationFile, signatureFile, signer.publicKeyFile), auth = envelope.value;
   if (auth.action !== 'retire-ci') for (const key of ['retirementFile', 'retirementSignatureFile']) policy[key] = external(source, policy[key]);
-  require(path.join(home, 'manual-contact-release.cjs')).run({ source, home, policy, auth, signerId: argv[7], authHash: digest(authorizationFile), signature, digest, inside, external });
+  require(path.join(home, 'manual-contact-release.cjs')).run({ source, home, policy, auth, signerId: argv[7],
+    authHash: crypto.createHash('sha256').update(envelope.bytes).digest('hex'), authorizedAt: new Date().toISOString(),
+    authorizationProof: { payload: envelope.bytes.toString('base64'), signature: envelope.signature.toString('base64') },
+    signature, digest, inside, external });
 }
 module.exports = { need, digest, inside, external, canonical, signature, launch };
 if (require.main === module) {

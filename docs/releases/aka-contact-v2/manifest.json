@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
-  "task": "AKA-RELEASE-1-FINAL-OPERATOR-PACKAGE",
+  "task": "AKA-RELEASE-1-0071-OPERATOR-INTEGRATION",
   "status": "MANUAL_SIGNED_RUNTIME_REQUIRED_PRODUCTION_NO_GO",
   "repository": "Magang-Tekan/Autentik-Company-Profile-V2",
   "candidateBase": "28413fa257401a16f177585120dd6582de26c538",
   "provenance": {
+    "reviewedReleaseSourceSha": "4ac958b70dcd2e4865f154c99c0bd5d35eab017d",
     "reviewedContactCommit": "c260548d54e6ff5f7aa781932a0be090a92c3214",
     "historicalBranch": "feature/aka-contact-cms-v2",
     "historicalSourceBaseline": "9fa9f61b4ccbb996cf8ef3820501c6f1e9bd8ed1",
@@ -18,7 +19,7 @@
     "receiptIssuedByThisPackage": false,
     "bindingLocation": "Independent signed canonical authorization outside Git; source SHA cannot be embedded in its own manifest commit",
     "requiredBindings": ["sourceSha", "manifestSha256", "deploymentScriptSha256", "ciPolicySha256"],
-    "imageActions": ["operator", "contact-b", "deploy-retry"],
+    "imageActions": ["operator", "bridge-finalize", "contact-b", "deploy", "deploy-retry"],
     "requiredImageBindings": ["imageId", "operatorInputSha256"],
     "finalIdentity": "Actual committed SHA and approved OCI image must be supplied when available; no placeholder authorizes execution"
   },
@@ -37,16 +38,39 @@
     "repositoryWideShutdown": "Never performed automatically; any unclassified or uncloseable path stays BLOCKED"
   },
   "activeRepositoryPolicy": "Only historical baseline/bootstrap remain active; materialize exact cumulative per-mode history plus one pending migration outside the checkout",
-  "catalogSha256": "308299ac63f6589639cd26f2534b777500c67fdca0ffc666be668cd7849d7d11",
+  "catalogSha256": "917c9e841be4b7a5ce5e48308f930e4dc4bd6634bc1c2e4f01f7b6b76eb810a5",
+  "bridge0071": {
+    "reviewedReleaseSourceSha": "4ac958b70dcd2e4865f154c99c0bd5d35eab017d",
+    "schema": "contact_0071_archive",
+    "ledgerMutation": false,
+    "approval": "Separate independently signed bridge-prepare and bridge-finalize actions; SQL SET is an execution interlock only",
+    "receiptAuthority": "Each private phase receipt embeds exact canonical authorization bytes and detached Ed25519 signature. Consumers reverify the pinned independent signer and full prepare->cutover->finalize proof chain, not just a signerId/hash claim",
+    "prepare": {"path":"docs/sql/release/0071/bridge-prepare.sql","sha256":"51847b652ec92e3c63c2ff27a375490be1f3a567d673986b2ad0ab8a5d647c1f"},
+    "finalize": {"path":"docs/sql/release/0071/bridge-finalize.sql","sha256":"f42e51d04d57307251f554fbd556e7d7a5edaa5064a30bb304e0e2367a2e2aa9"},
+    "preflight": {"path":"docs/sql/release/0071/preflight-readonly.sql","sha256":"80ecc874c2e544c7e94ff5ba47ee10b984ababff1778920c224efffd82428250"},
+    "preparedCatalogSha256": "f6c0d5d6dc1b33ad9fb22266d183b7aada359842bf3da33b7979c97cdda228fc",
+    "additiveCatalogSha256": "551baca46ff40eca3f3735d7e8e3bb27cc9bc7071f421526b2de85f2be98e420",
+    "cutoverCatalogSha256": "884912808f3308b661e30ea63dd7edaaf9bb4d2c2573e7f29381daffb882450b",
+    "recovery": "New signed nonce plus exact resumeCheckpointSha256/resumeRowsSha256; validate observed state before adopting a committed checkpoint, never repeat mutation blindly"
+  },
+  "preservedReviewedSql": [
+    {"path":"docs/sql/staged-migrations/20261029013309_revoke_application_truncate.sql","sha256":"dfc29a33c03c6f3124f99c73ac24ad8789ffe59e6087c1a8407ebaa99d933194"},
+    {"path":"docs/sql/staged-migrations/company_contact_privacy_safe_additive.sql","sha256":"94c4d426bc0ddf145d44ab79a8cb0d063355515b6c78abe774d892df90d62b15"},
+    {"path":"docs/sql/company_contact_privacy_operator_cutover.sql","sha256":"19f488d51b40f23aa47bd24a4aa09a5af5b4a4a09020587de35fce0f97e00f15"},
+    {"path":"docs/sql/staged-migrations/company_contact_privacy_enforce.sql","sha256":"90d7e8c248922f5d4ed99ca3a14c36f9fd5d39b42ede1a0d736ef2837dad6ed6"},
+    {"path":"docs/sql/staged-migrations/20261029090100_company_contact_privacy_receipt.sql","sha256":"7514074a5f79e8e116bedc57d20161978a3716540f736160e92eaf2d54f19f8e"},
+    {"path":"docs/sql/release/contact_privacy_catalog.sql","sha256":"b52612210993a0140af95016d3f16ebe8785cbac92892d479afdc28dc72c890d"}
+  ],
   "catalogQuery": {
     "path": "docs/sql/release/contact_privacy_catalog.sql",
     "sha256": "b52612210993a0140af95016d3f16ebe8785cbac92892d479afdc28dc72c890d"
   },
   "knownProductionLedger": {
-    "provenance": "PRODUCTION read-only metadata supplied by operator: baseline-only Contact state, PG17/postgres, application and postgres-default TRUNCATE exposure. Revalidate drift at authorized execution, not evidence for TESTING",
+    "provenance": "Operator confirms manual0071 applied: legacy functions/policies/CHECK NOT VALID, no final master/private snapshot. Baseline audit fields below are historical. Revalidate exact guards at authorized execution",
     "versions": ["20261027151100", "20261027152000"],
     "catalogSha256AtOperatorAudit": "0dfcf041d62dd566af8fcdc62a19780b991625e99f2bb030fda407bdf7c79a95",
     "contactV2FootprintAtOperatorAudit": false,
+    "manual0071AppliedOperatorConfirmed": true,
     "applicationAndPostgresDefaultTruncateExposureAtOperatorAudit": true
   },
   "historicalPrerequisites": [
@@ -107,7 +131,7 @@
       ]
     },
     "contact-a": {
-      "dependsOn": ["security"],
+      "dependsOn": ["security", "bridge-prepare"],
       "expectedLedgerBefore": ["20261027151100", "20261027152000", "20261029013309"],
       "exactPendingVersions": ["20261029090000"],
       "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309", "20261029090000"],
@@ -126,20 +150,20 @@
       ]
     },
     "contact-b": {
-      "dependsOn": ["contact-a", "operator-checkpoint"],
+      "dependsOn": ["contact-a", "operator-checkpoint", "bridge-finalize"],
       "expectedLedgerBefore": ["20261027151100", "20261027152000", "20261029013309", "20261029090000"],
-      "exactPendingVersions": ["20261029090100"],
-      "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261029090100"],
-      "deployApplication": true,
+      "exactPendingVersions": ["20261104133255"],
+      "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261104133255"],
+      "deployApplication": false,
       "contactDataChanges": false,
       "migrations": [{
-        "version": "20261029090100",
-        "source": "docs/sql/staged-migrations/20261029090100_company_contact_privacy_receipt.sql",
-        "releasePath": "supabase/migrations/20261029090100_company_contact_privacy_receipt.sql",
-        "sha256": "7514074a5f79e8e116bedc57d20161978a3716540f736160e92eaf2d54f19f8e",
+        "version": "20261104133255",
+        "source": "docs/sql/staged-migrations/20261104133255_contact_0071_compatibility_receipt.sql",
+        "releasePath": "supabase/migrations/20261104133255_contact_0071_compatibility_receipt.sql",
+        "sha256": "f5b65efc5b1f512ab434f0fb3a87d408f277b141963b1663ef3bbd3b358dff88",
         "transaction": "Receipt-only validation; no explicit COMMIT, no DDL/contact writes; CLI records version after successful validation"
       }],
-      "postconditions": ["Receipt version recorded", "Contact and archive hashes unchanged", "Catalog SHA matches", "Running approved image ID/revision"],
+      "postconditions": ["NEW receipt version recorded; old20261029090100 never recorded", "Contact and archive hashes unchanged", "Catalog917c9e84 matches", "No deployment; separate signed deploy action required"],
       "stopConditions": ["Missing/mismatched protected operator receipt", "Snapshot/catalog/RLS/grant drift", "Wrong image/release SHA"],
       "enforceAlreadyInstalledBy": "operator-checkpoint",
       "releaseCommitBinding": "Independently signed source SHA, Git object bytes, manifest SHA and pinned external runtime",
@@ -153,7 +177,7 @@
     "automatic": false,
     "requiredBeforeContactB": true,
     "transaction": "One existing psql BEGIN/COMMIT covers lock, full snapshot, sanitation, master/projection, audit, enforce include and final assertion",
-      "ledgerMutation": "Operator NONE; CONTACT B receipt-only migration validates committed enforcement then CLI records 20261029090100",
+      "ledgerMutation": "Operator/bridge NONE; compatibility CONTACT B validates finalized checkpoint then CLI records NEW20261104133255",
     "ledgerModelApproved": true,
     "separateEnforceMigrationAllowed": false,
     "entrypoint": {
@@ -166,7 +190,8 @@
       "sha256": "90d7e8c248922f5d4ed99ca3a14c36f9fd5d39b42ede1a0d736ef2837dad6ed6"
     },
     "privateInput": "approved_cutover; ACL-protected external operator file whose raw hash is independently signed; JSON transferred only through psql stdin, never payload argv/environment/logs or temporary transport files. Original approved file remains protected operator evidence",
-    "requiredReceipt": ["authorizationSha256", "signerId", "sourceSha", "manifestSha256", "operatorInputSha256", "catalogSha256", "archiveSha256", "archiveId", "imageId"]
+    "requiredReceipt": ["authorizationSha256", "authorizationId", "authorizationProof", "authorizedAt", "completedAt", "signerId", "sourceSha", "manifestSha256", "operatorInputSha256", "catalogSha256", "archiveSha256", "archiveId", "imageId", "rowsSha256", "checkpointSha256"],
+    "receiptStages": "operator creates cutover-only receipt; bridge-finalize independently authorizes finalizer and creates the receipt required by CONTACT B/deploy"
   },
   "deploymentScript": {
     "path": ".github/scripts/deploy-contact.sh",
@@ -186,9 +211,10 @@
     }
   ],
   "deploymentRetry": {
+    "initialAction": "deploy",
     "explicitInput": "Independently signed action=deploy-retry with a fresh authorization id",
     "allowedMode": "contact-b",
-    "expectedLedger": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261029090100"],
+    "expectedLedger": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261104133255"],
     "exactPendingVersions": [],
     "sqlApply": false,
     "requires": "Same approved SHA/manifest and frozen data, exact live catalog, backup and new independent signature; no migration apply"
@@ -213,7 +239,7 @@
     "Preflight drift and exact baseline guards must pass at authorized execution; reviewed SECURITY is required for the supplied TRUNCATE exposure",
     "Before merge: independently verify and retire named legacy workflow, drain runs and revoke production capability; candidate workflow edits do not alter live GitHub state",
     "Classify the new ci.yml workflow actual ID and exact source hash in external approvedNonProductionWorkflows; do not invent an ID or ignore unknown workflows",
-    "External trust root, independent signing authority, credential revocation attestation and real backup not provisioned by this task",
+    "Install updated pinned external runtime/trust and genuine independent phase authorizations; confirm existing supplied backup ZIP project/restore evidence at execution, no new backup requested",
     "Actual current app SHA/image and complete baseline guard compatibility still require authorized preflight",
     "Business mapping/socials classification/private snapshot/freeze approvals missing",
     "Final release commits/image digests and production acceptance missing"
