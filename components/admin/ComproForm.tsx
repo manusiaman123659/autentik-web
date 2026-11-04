@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, FileText, Loader2, Save, Trash2 } from "lucide-react";
 import { saveComproManifest } from "@/lib/actions/compro";
-import { inputClass, labelClass, FieldError } from "@/components/admin/ui";
+import { inputClass, labelClass, buttonClass } from "@/components/admin/ui";
+import { useEditorialForm } from "./EditorialForm";
 import { useToast } from "@/components/admin/Toast";
 import { createClient } from "@/utils/supabase/client";
 import type { ComproSettings } from "@/lib/validations/comproSchema";
@@ -25,6 +26,9 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const submitLock = useRef(false), uploadLock = useRef(false), mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [formRef, editor] = useEditorialForm({ value: [title, year, pdfUrl, pdfFilename], busy, uploading, errors, labels: { title: "Judul", year: "Tahun", pdfUrl: "File PDF", pdfFilename: "Nama file PDF" } });
 
   const setField = (key: string, value: string) => {
     if (key === "title") setTitle(value);
@@ -37,7 +41,7 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
   };
 
   const handleFileChange = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || busy || uploadLock.current) return;
     setUploadError("");
     if (file.type !== "application/pdf") {
       setUploadError("File harus berupa PDF.");
@@ -47,13 +51,14 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
       setUploadError("Ukuran file maksimal 50MB.");
       return;
     }
-    setUploading(true);
+    uploadLock.current = true; setUploading(true);
     try {
       const supabase = createClient();
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      if (!mounted.current) return;
       if (!session) {
         setUploadError("Sesi Anda telah berakhir. Silakan masuk kembali.");
         return;
@@ -65,23 +70,26 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
         contentType: "application/pdf",
         upsert: false,
       });
+      if (!mounted.current) return;
       if (error) {
         if (error.message.toLowerCase().includes("row-level security")) {
           setUploadError(
-            "Gagal mengunggah: kebijakan akses storage belum diterapkan di Supabase (jalankan migrasi 0004)."
+            "Akun Anda belum memiliki izin untuk mengunggah PDF. Hubungi Super Admin."
           );
         } else {
-          setUploadError("Gagal mengunggah file. " + error.message);
+          setUploadError("Gagal mengunggah PDF. File lama tetap tersedia; periksa koneksi dan izin akun.");
         }
         return;
       }
       const { data } = supabase.storage.from("media").getPublicUrl(path);
+      if (!data.publicUrl) { setUploadError("URL PDF belum dapat dikonfirmasi. File lama tetap tersedia."); return; }
       setPdfUrl(data.publicUrl);
       setPdfFilename(file.name);
     } catch {
-      setUploadError("Terjadi kesalahan saat mengunggah file.");
+      if (mounted.current) setUploadError("Terjadi kesalahan saat mengunggah PDF. File lama tetap tersedia.");
     } finally {
-      setUploading(false);
+      uploadLock.current = false;
+      if (mounted.current) setUploading(false);
     }
   };
 
@@ -92,40 +100,34 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
   };
 
   const handleSubmit = async () => {
+    if (submitLock.current || uploadLock.current) return;
+    submitLock.current = true;
     setBusy(true);
     setErrors({});
-    const result = await saveComproManifest({
-      title,
-      year,
-      pdfUrl: pdfUrl || null,
-      pdfFilename: pdfFilename || null,
-    });
-    setBusy(false);
-    if (!result.success) {
-      setErrors(result.errors ?? {});
-      toast("error", result.message);
-      return;
-    }
-    toast("success", result.message);
-    router.refresh();
+    try {
+      const result = await saveComproManifest({
+        title,
+        year,
+        pdfUrl: pdfUrl || null,
+        pdfFilename: pdfFilename || null,
+      });
+      if (!result.success) {
+        setErrors(result.errors ?? {});
+        editor.report(result.message);
+        toast("error", result.message);
+        return;
+      }
+      toast("success", result.message);
+      editor.accept();
+      router.refresh();
+    } catch { editor.report("Penyimpanan belum dapat dikonfirmasi. Draft dan referensi PDF tetap tersedia."); }
+    finally { submitLock.current = false; if (mounted.current) setBusy(false); }
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
-      {Object.keys(errors).length > 0 && (
-        <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-3">
-          <p className="text-sm font-semibold text-red-600 dark:text-red-400 mb-1">
-            Terdapat kesalahan pada isian:
-          </p>
-          <ul className="list-disc list-inside space-y-0.5">
-            {Object.entries(errors).map(([k, v]) => (
-              <li key={k} className="text-xs text-red-600 dark:text-red-400">
-                {k}: {v}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <form ref={formRef} noValidate aria-busy={busy} onSubmit={event => { event.preventDefault(); void handleSubmit(); }} className="max-w-3xl space-y-6">
+      {editor.feedback}
+      <fieldset disabled={busy} className="contents">
 
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-5">
@@ -133,26 +135,28 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
         </h2>
         <div className="grid sm:grid-cols-2 gap-5">
           <div>
-            <label className={labelClass}>Judul</label>
+            <label htmlFor={editor.id("title")} className={labelClass}>Judul *</label>
             <input
+              {...editor.field("title", true)}
               className={inputClass}
               value={title}
               onChange={(e) => setField("title", e.target.value)}
               placeholder="Company Profile AKA 2026"
               maxLength={80}
             />
-            <FieldError message={errors.title} />
+            {editor.error("title")}
           </div>
           <div>
-            <label className={labelClass}>Tahun</label>
+            <label htmlFor={editor.id("year")} className={labelClass}>Tahun (opsional)</label>
             <input
+              {...editor.field("year")}
               className={inputClass}
               value={year}
               onChange={(e) => setField("year", e.target.value)}
               placeholder="2026"
               maxLength={4}
             />
-            <FieldError message={errors.year} />
+            {editor.error("year")}
           </div>
         </div>
 
@@ -162,8 +166,9 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
         </p>
 
         <div className="mt-3">
-          <label className={labelClass}>File PDF</label>
+          <label htmlFor={editor.id("pdfUrl")} className={labelClass}>File PDF (opsional)</label>
           <input
+            {...editor.field("pdfUrl")}
             ref={fileInputRef}
             type="file"
             accept="application/pdf"
@@ -174,6 +179,7 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
             }}
           />
           <button
+            id={editor.id("pdfUrl") + "-browse"}
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
@@ -191,11 +197,11 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
               <p className="text-xs text-slate-400">PDF — maksimal 50MB</p>
             </div>
           </button>
-          <FieldError message={uploadError || errors.pdfUrl} />
+          {(uploadError || errors.pdfUrl) && <p id={editor.id("pdfUrl") + "-error"} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{uploadError || errors.pdfUrl}</p>}
         </div>
 
         {pdfUrl ? (
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3">
             <div className="flex items-center gap-3 min-w-0">
               <FileText size={18} className="text-[#0EA5A0] flex-shrink-0" />
               <div className="min-w-0">
@@ -216,10 +222,11 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
             <button
               type="button"
               onClick={handleRemovePdf}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:underline"
+              disabled={uploading}
+              className={buttonClass("secondary", "sm")}
             >
               <Trash2 size={14} />
-              Hapus
+              Lepaskan PDF
             </button>
           </div>
         ) : (
@@ -228,18 +235,19 @@ export default function ComproForm({ initial }: { initial: ComproSettings }) {
           </p>
         )}
       </section>
+      <p className="text-sm text-slate-600 dark:text-slate-300">File di Storage tidak dihapus. Melepas referensi PDF baru berlaku setelah Simpan; halaman publik kemudian menggunakan PDF bawaan.</p>
 
       <div className="flex justify-end pb-10">
         <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={busy}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors disabled:opacity-60"
+          type="submit"
+          disabled={busy || uploading}
+          className={buttonClass()}
         >
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           Simpan Perubahan
         </button>
       </div>
-    </div>
+      </fieldset>
+    </form>
   );
 }

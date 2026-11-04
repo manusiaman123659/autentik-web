@@ -2,6 +2,7 @@ import Link from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import Image from "next/image";
 import { Mail } from "lucide-react";
+import { getPublicContactSettings } from "@/lib/public-data";
 
 const socialIconProps = {
   xmlns: "http://www.w3.org/2000/svg",
@@ -42,6 +43,21 @@ function YoutubeIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+function FacebookIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} {...socialIconProps}>
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
+const socialIcons = {
+  instagram: InstagramIcon,
+  linkedin: LinkedinIcon,
+  facebook: FacebookIcon,
+  youtube: YoutubeIcon,
+};
+
 const footerLinks = {
   quickLinks: [
     { label: "footerPrivacy", href: "/privacy-policy" },
@@ -64,6 +80,7 @@ export default async function Footer() {
   const t = await getTranslations("navigation");
   const company = await getTranslations("company.footer");
   const common = await getTranslations("common");
+  const { office, socials } = await getPublicContactSettings("id");
   return (
     <footer style={{ backgroundColor: "#0B1F3A" }} className="text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
@@ -132,42 +149,32 @@ export default async function Footer() {
               {t("connect")}
             </h4>
             <div className="flex items-center gap-3">
-              <a
-                href="https://www.instagram.com/autentik.co.id/?hl=id"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram"
-                className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
-              >
-                <InstagramIcon size={16} />
-              </a>
-              <a
-                href="https://www.linkedin.com/company/79536809/"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="LinkedIn"
-                className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
-              >
-                <LinkedinIcon size={16} />
-              </a>
-              <a
-                href="https://www.youtube.com/@autentikkaryaanalitika687"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="YouTube"
-                className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
-              >
-                <YoutubeIcon size={16} />
-              </a>
-              <a
-                href="mailto:autentik.info@gmail.com"
-                aria-label={company("email")}
-                className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
-              >
-                <Mail size={16} />
-              </a>
+              {socials.map((social) => {
+                const Icon = socialIcons[social.platform];
+                return (
+                  <a
+                    key={social.platform}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
+                  >
+                    <Icon size={16} />
+                  </a>
+                );
+              })}
+              {office?.email && (
+                <a
+                  href={`mailto:${office.email}`}
+                  aria-label={company("email")}
+                  className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
+                >
+                  <Mail size={16} />
+                </a>
+              )}
             </div>
-            <p className="text-slate-400 text-sm">autentik.info@gmail.com</p>
+            {office?.email && <p className="text-slate-400 text-sm">{office.email}</p>}
           </div>
         </div>
 

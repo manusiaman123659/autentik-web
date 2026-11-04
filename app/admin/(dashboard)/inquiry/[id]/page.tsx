@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Mail, Building2, Briefcase, MessageSquareQuote, MapPin, PackageSearch } from "lucide-react";
-import { listContactMessages } from "@/lib/admin-data";
+import type { ContactMessageRow } from "@/lib/admin-data";
+import { readAdminListDetail } from "@/lib/admin-list-data";
+import { adminListReturnHref } from "@/lib/admin-list";
 import { PageHeader, Card, Badge, formatDateTime } from "@/components/admin/ui";
 import MarkReadButton from "@/components/admin/MarkReadButton";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const messages = await listContactMessages();
-  const msg = messages.find((m) => m.id === id);
+  const msg = await readAdminListDetail("inquiry", id) as ContactMessageRow | null;
   return { title: `${msg?.full_name ?? "Pesan"} | Autentik CMS` };
 }
 
-export default async function AdminInquiryDetailPage({ params }: Props) {
+export default async function AdminInquiryDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const messages = await listContactMessages();
-  const msg = messages.find((m) => m.id === id);
+  const msg = await readAdminListDetail("inquiry", id) as ContactMessageRow | null;
   if (!msg) notFound();
 
   const info = [
@@ -31,7 +32,7 @@ export default async function AdminInquiryDetailPage({ params }: Props) {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Detail Pesan" backHref="/admin/inquiry" />
+      <PageHeader title="Detail Pesan" backHref={adminListReturnHref("inquiry", (await searchParams).returnTo)} />
 
       <Card className="mb-6">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">

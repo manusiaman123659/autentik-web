@@ -1,36 +1,24 @@
 import type { Metadata } from "next";
-import { Tags } from "lucide-react";
-import { listBrands } from "@/lib/admin-data";
-import { PageHeader, EmptyState } from "@/components/admin/ui";
-import BrandListClient from "@/components/admin/BrandListClient";
+import type { AdminSearchParams } from "@/lib/admin-list";
+import { PageHeader } from "@/components/admin/ui";
+import AdminListSection from "@/components/admin/AdminListSection";
+import AdminCreateLink from "@/components/admin/AdminCreateLink";
 
 export const metadata: Metadata = {
   title: "Merek | Autentik CMS",
 };
 
-export default async function AdminMerekPage() {
-  const brands = await listBrands();
+export default async function AdminMerekPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
     <div className="max-w-6xl">
       <PageHeader
         title="Merek"
         description="Merek produk yang tampil di strip brand halaman utama & filter /products (hanya status Aktif yang tampil publik)"
-        actionLabel="Tambah Merek"
-        actionHref="/admin/merek/new"
+        action={<AdminCreateLink kind="brand" href="/admin/merek/new">Tambah Merek</AdminCreateLink>}
       />
 
-      {brands.length === 0 ? (
-        <EmptyState
-          icon={<Tags size={26} />}
-          title="Belum ada merek"
-          description="Tambahkan merek pertama yang ingin tampil di situs."
-          actionHref="/admin/merek/new"
-          actionLabel="Tambah Merek"
-        />
-      ) : (
-        <BrandListClient brands={brands} />
-      )}
+      <AdminListSection kind="brands" searchParams={searchParams} />
     </div>
   );
 }

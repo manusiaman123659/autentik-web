@@ -9,11 +9,14 @@ import { Badge, TableShell, Th, Td, statusTone } from "@/components/admin/ui";
 import { deleteCareer } from "@/lib/actions/careers";
 import { useToast } from "@/components/admin/Toast";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
+import AdminCreateLink from "./AdminCreateLink";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
 export default function CareerListClient({ careers }: { careers: CareerRow[] }) {
+  const server = useAdminList();
   const router = useRouter();
   const { toast } = useToast();
   const [query, setQuery] = useState("");
@@ -23,6 +26,7 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
   const [busy, setBusy] = useState(false);
 
   const filtered = useMemo(() => {
+    if (server) return careers;
     let list = careers;
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -37,12 +41,12 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
       list = list.filter((c) => c.status === status);
     }
     return list;
-  }, [careers, query, status]);
+  }, [careers, query, status, server]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? filtered : filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const filterActive = query !== "" || status !== "all";
 
@@ -55,20 +59,22 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
   const handleDelete = async () => {
     if (!pendingDelete) return;
     setBusy(true);
-    const result = await deleteCareer(pendingDelete.id);
-    setBusy(false);
-    toast(result.success ? "success" : "error", result.message);
-    setPendingDelete(null);
-    if (result.success) router.refresh();
+    try {
+      const result = await deleteCareer(pendingDelete.id);
+      toast(result.success ? "success" : "error", result.message);
+      setPendingDelete(null);
+      if (result.success) router.refresh();
+    } finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-4">
       {/* Filter bar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
+      {!server && <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1 min-w-[180px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
+            aria-label="Cari lowongan lokal"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -89,6 +95,7 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
           )}
         </div>
         <select
+          aria-label="Filter status lowongan"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
@@ -110,7 +117,7 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
             Reset
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Results */}
       {filtered.length === 0 ? (
@@ -124,15 +131,15 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
             Tambahkan lowongan baru atau ubah kata kunci pencarian.
           </p>
-          <Link
-            href="/admin/karir/new"
+          <AdminCreateLink
+            kind="career" href="/admin/karir/new"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors"
           >
             Tambah Lowongan
-          </Link>
+          </AdminCreateLink>
         </div>
       ) : (
-        <TableShell>
+        <TableShell scrollLabel="Daftar lowongan lokal">
           <thead>
             <tr>
               <Th>Posisi</Th>
@@ -148,7 +155,7 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
                 <Td>
                   <div className="min-w-0">
                     <Link
-                      href={`/admin/karir/${c.id}`}
+                      href={server?.detailHref(c.id) ?? `/admin/karir/${c.id}`}
                       className="font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block truncate"
                     >
                       {c.title}
@@ -171,7 +178,7 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
                 </Td>
                 <Td className="text-right whitespace-nowrap">
                   <Link
-                    href={`/admin/karir/${c.id}`}
+                    href={server?.detailHref(c.id) ?? `/admin/karir/${c.id}`}
                     className="inline-flex mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline"
                   >
                     Edit
@@ -192,10 +199,10 @@ export default function CareerListClient({ careers }: { careers: CareerRow[] }) 
       )}
 
       <PaginationBar
-        totalItems={filtered.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? filtered.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="lowongan"
       />
 

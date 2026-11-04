@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { Boxes } from "lucide-react";
-import { listProductsByType } from "@/lib/admin-data";
-import { PageHeader, EmptyState } from "@/components/admin/ui";
-import StockListClient from "@/components/admin/StockListClient";
+import type { AdminSearchParams } from "@/lib/admin-list";
+import { PageHeader } from "@/components/admin/ui";
+import AdminListSection from "@/components/admin/AdminListSection";
 
 export const metadata: Metadata = {
   title: "Stok & Varian | Autentik CMS",
 };
 
-export default async function AdminStokPage() {
-  const products = await listProductsByType("sparepart");
+export default async function AdminStokPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
     <div className="max-w-6xl">
@@ -18,17 +16,7 @@ export default async function AdminStokPage() {
         description="Atur jumlah stok komponen. Gunakan tombol +/- untuk penyesuaian cepat."
       />
 
-      {products.length === 0 ? (
-        <EmptyState
-          icon={<Boxes size={26} />}
-          title="Belum ada komponen"
-          description="Tambahkan komponen terlebih dahulu untuk mengelola stok."
-          actionHref="/admin/sparepart/new"
-          actionLabel="Tambah Komponen"
-        />
-      ) : (
-        <StockListClient products={products} />
-      )}
+      <AdminListSection kind="stock" searchParams={searchParams} />
     </div>
   );
 }

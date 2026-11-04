@@ -6,9 +6,11 @@ import ProductEditor from "@/components/admin/ProductEditor";
 import { readManagedProductTranslations } from "@/lib/admin-product-translations";
 import { parseEditorSnapshot, type ProductTranslationEditorSnapshot } from "@/lib/product-translation-editor";
 import type { VariantRow } from "@/lib/validations/productSchema";
+import { adminListReturnHref } from "@/lib/admin-list";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -17,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${product?.name ?? "Komponen"} | Autentik CMS` };
 }
 
-export default async function AdminSparepartEditPage({ params }: Props) {
+export default async function AdminSparepartEditPage({ params, searchParams }: Props) {
   const { id } = await params;
   const [product, brands, variants] = await Promise.all([
     getProduct(id),
@@ -41,7 +43,7 @@ export default async function AdminSparepartEditPage({ params }: Props) {
 
   return (
     <div>
-      <PageHeader title="Edit Komponen" description={product.name} backHref="/admin/sparepart" />
+      <PageHeader title="Edit Komponen" description={product.name} backHref={adminListReturnHref(["components", "stock"], (await searchParams).returnTo)} />
       <ProductEditor key={product.id} productType="sparepart" initial={product} brands={brands} initialVariants={initialVariants} initialSnapshot={initialSnapshot} translationError={translationError} />
     </div>
   );

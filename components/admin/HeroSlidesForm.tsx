@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Save, Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { saveHeroSlides } from "@/lib/actions/settings";
-import { inputClass, labelClass, FieldError } from "@/components/admin/ui";
+import { inputClass, labelClass, buttonClass } from "@/components/admin/ui";
+import { useEditorialForm } from "./EditorialForm";
 import { useToast } from "@/components/admin/Toast";
 import {
   HERO_MAIN_BRAND_IDS,
@@ -29,6 +30,8 @@ export default function HeroSlidesForm({
   const [slides, setSlides] = useState<HeroSlideInput[]>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
+  const [formRef, editor] = useEditorialForm({ value: slides, busy, errors, labels: Object.fromEntries(slides.map((_, index) => [`slides.${index}.productId`, `Produk pada slide ${index + 1}`])) });
 
   const productMap = new Map(products.map((product) => [product.id, product]));
   const selectedBrandIds = new Set(
@@ -66,21 +69,29 @@ export default function HeroSlidesForm({
   };
 
   const handleSubmit = async () => {
+    if (submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
     setErrors({});
-    const result = await saveHeroSlides({ slides });
-    setBusy(false);
-    if (!result.success) {
-      setErrors(result.errors ?? {});
-      toast("error", result.message);
-      return;
-    }
-    toast("success", result.message);
-    router.refresh();
+    try {
+      const result = await saveHeroSlides({ slides });
+      if (!result.success) {
+        setErrors(result.errors ?? {});
+        editor.report(result.message);
+        toast("error", result.message);
+        return;
+      }
+      toast("success", result.message);
+      editor.accept();
+      router.refresh();
+    } catch { editor.report("Penyimpanan Hero belum dapat dikonfirmasi. Urutan dan pilihan produk tetap tersedia dalam draft."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+    <form ref={formRef} noValidate aria-busy={busy} onSubmit={event => { event.preventDefault(); void handleSubmit(); }} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm">
+      {editor.feedback}
+      <fieldset disabled={busy} className="contents">
       <div className="mb-5">
         <h2 className="text-base font-bold text-slate-900 dark:text-white">Hero Homepage</h2>
         <p className="text-xs text-slate-400">
@@ -117,6 +128,7 @@ export default function HeroSlidesForm({
                   <button
                     type="button"
                     onClick={() => move(i, -1)}
+                    aria-label={`Naikkan slide ${i + 1}`}
                     disabled={i === 0}
                     className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30"
                   >
@@ -125,6 +137,7 @@ export default function HeroSlidesForm({
                   <button
                     type="button"
                     onClick={() => move(i, 1)}
+                    aria-label={`Turunkan slide ${i + 1}`}
                     disabled={i === slides.length - 1}
                     className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30"
                   >
@@ -143,8 +156,9 @@ export default function HeroSlidesForm({
 
               {/* Produk picker */}
               <div>
-                <label className={labelClass}>Produk B2B</label>
+                <label htmlFor={editor.id(`slides.${i}.productId`)} className={labelClass}>Produk B2B *</label>
                 <select
+                  {...editor.field(`slides.${i}.productId`, true)}
                   className={inputClass}
                   value={slide.productId}
                   onChange={(e) => update(i, e.target.value)}
@@ -172,14 +186,14 @@ export default function HeroSlidesForm({
                     Produk ini tidak lagi memenuhi syarat dan harus diganti atau dihapus.
                   </p>
                 )}
-                <FieldError message={errors[`slides.${i}.productId`]} />
+                {editor.error(`slides.${i}.productId`)}
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="flex items-center justify-between mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-5">
         <button
           type="button"
           onClick={add}
@@ -190,15 +204,15 @@ export default function HeroSlidesForm({
           Tambah Slide
         </button>
         <button
-          type="button"
-          onClick={handleSubmit}
+          type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors disabled:opacity-60"
+          className={buttonClass()}
         >
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           Simpan Hero
         </button>
       </div>
-    </section>
+      </fieldset>
+    </form>
   );
 }

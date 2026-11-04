@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { getCareer } from "@/lib/admin-data";
 import { PageHeader } from "@/components/admin/ui";
 import CareerForm from "@/components/admin/CareerForm";
+import { adminListReturnHref } from "@/lib/admin-list";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -14,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${career?.title ?? "Lowongan"} | Autentik CMS` };
 }
 
-export default async function AdminKarirEditPage({ params }: Props) {
+export default async function AdminKarirEditPage({ params, searchParams }: Props) {
   const { id } = await params;
   const career = await getCareer(id);
   if (!career) notFound();
@@ -24,7 +26,7 @@ export default async function AdminKarirEditPage({ params }: Props) {
       <PageHeader
         title="Edit Lowongan"
         description={career.title}
-        backHref="/admin/karir"
+        backHref={adminListReturnHref("careers", (await searchParams).returnTo)}
       />
       <CareerForm initial={career} />
     </div>

@@ -40,8 +40,10 @@ function subscribeTheme(listener: ThemeListener) {
 
 function getThemeSnapshot(): Theme {
   if (typeof window === "undefined") return "dark";
-  const saved = window.localStorage.getItem(ADMIN_THEME_KEY) as Theme | null;
-  return saved ?? "dark";
+  try {
+    const saved = window.localStorage.getItem(ADMIN_THEME_KEY);
+    return saved === "light" ? "light" : "dark";
+  } catch { return "dark"; }
 }
 
 function applyThemeClass(theme: Theme) {
@@ -50,9 +52,10 @@ function applyThemeClass(theme: Theme) {
 
 function restorePublicTheme() {
   if (typeof window === "undefined") return;
-  const saved = window.localStorage.getItem(PUBLIC_THEME_KEY) as Theme | null;
+  let saved: string | null = null;
+  try { saved = window.localStorage.getItem(PUBLIC_THEME_KEY); } catch { /* Restore the system preference when storage is denied. */ }
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const publicTheme = saved ?? (prefersDark ? "dark" : "light");
+  const publicTheme: Theme = saved === "light" || saved === "dark" ? saved : (prefersDark ? "dark" : "light");
   applyThemeClass(publicTheme);
 }
 
@@ -82,7 +85,7 @@ export default function AdminThemeProvider({
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "light" ? "dark" : "light";
-      window.localStorage.setItem(ADMIN_THEME_KEY, next);
+      try { window.localStorage.setItem(ADMIN_THEME_KEY, next); } catch { /* Theme remains usable in memory. */ }
       applyThemeClass(next);
       return next;
     });

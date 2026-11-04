@@ -15,6 +15,8 @@ import {
 import { createContactSchema, type ContactFormData } from "@/lib/validations/contactSchema";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
+import type { PublicContactChannel } from "@/lib/communication";
+import type { PublicCompanyOffice, PublicContactPageContent } from "@/lib/contact-page-content";
 
 
 const industryOptions = [
@@ -32,11 +34,18 @@ const industryOptions = [
 export default function ContactClient({
   ppicAkaNumber,
   mikaSalesNumber,
+  additionalContacts = [],
+  office = null,
+  content = {},
 }: {
   ppicAkaNumber: string | null;
   mikaSalesNumber: string | null;
+  additionalContacts?: PublicContactChannel[];
+  office?: PublicCompanyOffice | null;
+  content?: PublicContactPageContent;
 }) {
   const t = useTranslations("contact.ui");
+  const copy = (key: string, fallback: string) => content[key] || fallback;
   const validation = { fullName: t("validation.fullName"), email: t("validation.email"), company: t("validation.company"), industry: t("validation.industry"), message: t("validation.message") };
   const [submitStatus, setSubmitStatus] = useState<
     "idle" | "loading" | "success" | "error"
@@ -77,10 +86,10 @@ export default function ContactClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <AnimatedElement type="fade-up">
             <h1 className="text-4xl md:text-5xl font-bold mb-5 max-w-2xl" style={{ color: "var(--text-primary)" }}>
-              {t("hero.title")}
+              {copy("hero.title", t("hero.title"))}
             </h1>
             <p className="text-lg leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>
-              {t("hero.description")}
+              {copy("hero.description", t("hero.description"))}
             </p>
           </AnimatedElement>
         </div>
@@ -94,7 +103,7 @@ export default function ContactClient({
             <div className="lg:col-span-3">
               <div className="rounded-2xl border shadow-sm p-8 bg-white dark:bg-slate-800/95 border-slate-200 dark:border-slate-700/80 transition-colors duration-300">
                 <h2 className="text-xl font-bold mb-6 text-slate-900 dark:text-white">
-                  {t("form.title")}
+                  {copy("form.title", t("form.title"))}
                 </h2>
 
                 {submitStatus === "success" ? (
@@ -269,39 +278,44 @@ export default function ContactClient({
             {/* Info Cards - takes 2/5 */}
             <div className="lg:col-span-2 space-y-5">
               {/* HQ Card */}
-              <div className="rounded-2xl border shadow-sm p-6 bg-white dark:bg-slate-800/95 border-slate-200 dark:border-slate-700/80 transition-colors duration-300">
-                <div className="flex items-center gap-2 mb-4">
-                  <MapPin size={20} className="text-[#0EA5A0]" />
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {t("office.title")}
-                  </h3>
+              {office && (office.address || office.email) && (
+                <div className="rounded-2xl border shadow-sm p-6 bg-white dark:bg-slate-800/95 border-slate-200 dark:border-slate-700/80 transition-colors duration-300">
+                  <div className="flex items-center gap-2 mb-4">
+                    <MapPin size={20} className="text-[#0EA5A0]" />
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {copy("office.title", t("office.title"))}
+                    </h3>
+                  </div>
+                  {office.address && (
+                    <p className="text-sm leading-relaxed mb-4 text-slate-600 dark:text-slate-300">
+                      {office.address}
+                    </p>
+                  )}
+                  {office.email && (
+                    <div className="flex items-center gap-2">
+                      <Mail size={16} className="text-slate-400 dark:text-slate-500" />
+                      <a
+                        href={`mailto:${office.email}`}
+                        className="text-sm text-[#0EA5A0] hover:underline font-medium"
+                      >
+                        {office.email}
+                      </a>
+                    </div>
+                  )}
                 </div>
-                <p className="text-sm leading-relaxed mb-4 text-slate-600 dark:text-slate-300">
-                  Jl. Klipang Ruko Amsterdam No.9E, Sendangmulyo, Tembalang,
-                  Kota Semarang, Jawa Tengah 50272
-                </p>
-                <div className="flex items-center gap-2">
-                  <Mail size={16} className="text-slate-400 dark:text-slate-500" />
-                  <a
-                    href="mailto:autentik.info@gmail.com"
-                    className="text-sm text-[#0EA5A0] hover:underline font-medium"
-                  >
-                    autentik.info@gmail.com
-                  </a>
-                </div>
-              </div>
+              )}
 
               {/* Direct Support Card */}
               <div className="rounded-2xl border shadow-sm p-6 bg-white dark:bg-slate-800/95 border-slate-200 dark:border-slate-700/80 transition-colors duration-300">
                 <div className="flex items-center gap-2 mb-5">
                   <MessageCircle size={20} className="text-[#0EA5A0]" />
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {t("support.title")}
+                    {copy("support.title", t("support.title"))}
                   </h3>
                 </div>
                 <div className="space-y-4">
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                    {t("support.description")}
+                    {copy("support.description", t("support.description"))}
                   </p>
                   <div className="flex flex-col items-start gap-2">
                     <WhatsAppButton
@@ -316,6 +330,14 @@ export default function ContactClient({
                       message={t("support.salesMessage")}
                       variant="link"
                     />
+                    {additionalContacts.map((contact) => (
+                      <WhatsAppButton
+                        key={contact.id}
+                        number={contact.number}
+                        label={contact.division ? `${contact.label} · ${contact.division}` : contact.label}
+                        variant="link"
+                      />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -325,65 +347,71 @@ export default function ContactClient({
       </section>
 
       {/* Map / Headquarters Location */}
-      <section className="py-20" style={{ backgroundColor: "var(--bg-primary)" }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <AnimatedElement type="fade-up">
-            <div className="text-center mb-10">
-              <h2 className="text-3xl font-bold mb-4" style={{ color: "var(--text-primary)" }}>
-                {t("map.title")}
-              </h2>
-              <p className="text-lg max-w-2xl mx-auto" style={{ color: "var(--text-secondary)" }}>
-                {t("map.description")}
-              </p>
-            </div>
-
-            {/* Google Maps Location / Map Card */}
-            <div
-              className="w-full rounded-2xl border shadow-sm overflow-hidden relative"
-              style={{
-                backgroundColor: "var(--bg-secondary)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <iframe
-                title={t("map.accessibleTitle")}
-                src="https://maps.google.com/maps?q=Ruko+Amsterdam+No.9E,+Jln.+Klipang+Raya,+Sendangmulyo,+Tembalang,+Semarang&t=&z=16&ie=UTF8&iwloc=&output=embed"
-                width="100%"
-                height="380"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="w-full grayscale contrast-125 opacity-90 dark:invert dark:hue-rotate-180 transition-all"
-              />
-              <div className="p-4 flex flex-wrap items-center justify-between gap-4 border-t" style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-subtle)" }}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "rgba(14,165,160,0.12)" }}>
-                    <MapPin size={20} className="text-[#0EA5A0]" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                      {t("office.mapHeading")}
-                    </p>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Ruko Amsterdam No.9E, Jl. Klipang Raya, Sendangmulyo, Tembalang, Semarang, Jawa Tengah 50272
-                    </p>
-                  </div>
-                </div>
-                <a
-                  href="https://maps.google.com/?q=Ruko+Amsterdam+No.9E,+Jln.+Klipang+Raya,+Sendangmulyo,+Tembalang,+Semarang"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white transition-opacity hover:opacity-90 flex-shrink-0"
-                  style={{ backgroundColor: "#0EA5A0" }}
-                >
-                  {t("map.open")}
-                </a>
+      {office?.mapEmbed && (
+        <section className="py-20" style={{ backgroundColor: "var(--bg-primary)" }}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <AnimatedElement type="fade-up">
+              <div className="text-center mb-10">
+                <h2 className="text-3xl font-bold mb-4" style={{ color: "var(--text-primary)" }}>
+                  {copy("map.title", t("map.title"))}
+                </h2>
+                <p className="text-lg max-w-2xl mx-auto" style={{ color: "var(--text-secondary)" }}>
+                  {copy("map.description", t("map.description"))}
+                </p>
               </div>
-            </div>
-          </AnimatedElement>
-        </div>
-      </section>
+
+              {/* Google Maps Location / Map Card */}
+              <div
+                className="w-full rounded-2xl border shadow-sm overflow-hidden relative"
+                style={{
+                  backgroundColor: "var(--bg-secondary)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <iframe
+                  title={t("map.accessibleTitle")}
+                  src={office.mapEmbed}
+                  width="100%"
+                  height="380"
+                  style={{ border: 0 }}
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="w-full grayscale contrast-125 opacity-90 dark:invert dark:hue-rotate-180 transition-all"
+                />
+                <div className="p-4 flex flex-wrap items-center justify-between gap-4 border-t" style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-subtle)" }}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "rgba(14,165,160,0.12)" }}>
+                      <MapPin size={20} className="text-[#0EA5A0]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                        {copy("office.mapHeading", t("office.mapHeading"))}
+                      </p>
+                      {office.mapsQuery && (
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                          {office.mapsQuery}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {office.mapsUrl && (
+                    <a
+                      href={office.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white transition-opacity hover:opacity-90 flex-shrink-0"
+                      style={{ backgroundColor: "#0EA5A0" }}
+                    >
+                      {t("map.open")}
+                    </a>
+                  )}
+                </div>
+              </div>
+            </AnimatedElement>
+          </div>
+        </section>
+      )}
 
 
       {/* CTA */}
@@ -396,10 +424,10 @@ export default function ContactClient({
       >
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
           <h2 className="text-3xl font-bold text-white mb-4">
-            {t("cta.title")}
+            {copy("cta.title", t("cta.title"))}
           </h2>
           <p className="text-slate-300 text-base mb-8 max-w-xl mx-auto">
-            {t("cta.description")}
+            {copy("cta.description", t("cta.description"))}
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link
@@ -408,7 +436,7 @@ export default function ContactClient({
               className="inline-flex items-center gap-2 px-6 py-3 rounded-md font-semibold text-white border-2 border-white/30 hover:border-white/70 hover:bg-white/10 transition-all"
             >
               <Calendar size={16} />
-              {t("cta.schedule")}
+              {copy("cta.schedule", t("cta.schedule"))}
             </Link>
             <Link
               href="/store"
@@ -416,7 +444,7 @@ export default function ContactClient({
               className="inline-flex items-center gap-2 px-6 py-3 rounded-md font-semibold text-white border-2 border-white/30 hover:border-white/70 hover:bg-white/10 transition-all"
             >
               <BookOpen size={16} />
-              {t("cta.catalogue")}
+              {copy("cta.catalogue", t("cta.catalogue"))}
             </Link>
           </div>
         </div>

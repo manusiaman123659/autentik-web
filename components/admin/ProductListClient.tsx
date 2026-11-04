@@ -8,10 +8,12 @@ import { Badge, TableShell, Th, Td, statusTone } from "@/components/admin/ui";
 import DeleteProductButton from "@/components/admin/DeleteProductButton";
 import RestoreProductButton from "@/components/admin/RestoreProductButton";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
 export default function ProductListClient({ products }: { products: ProductRow[] }) {
+  const server = useAdminList();
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("all");
   const [status, setStatus] = useState("all");
@@ -27,6 +29,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
   );
 
   const filtered = useMemo(() => {
+    if (server) return products;
     let list = products.filter((p) =>
       lifecycle === "active" ? p.deleted_at == null : p.deleted_at != null
     );
@@ -46,12 +49,12 @@ export default function ProductListClient({ products }: { products: ProductRow[]
       list = list.filter((p) => (p.status === "published") === isPublished);
     }
     return list;
-  }, [products, query, brand, status, lifecycle]);
+  }, [products, query, brand, status, lifecycle, server]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? filtered : filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const applyFilter = (patch: { query?: string; brand?: string; status?: string }) => {
     if (patch.query !== undefined) setQuery(patch.query);
@@ -83,7 +86,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm" aria-label="Status arsip produk">
+      {!server && <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm" aria-label="Status arsip produk">
         <button
           type="button"
           aria-pressed={lifecycle === "active"}
@@ -100,13 +103,14 @@ export default function ProductListClient({ products }: { products: ProductRow[]
         >
           Diarsipkan <span className="ml-1 opacity-75">{archivedCount}</span>
         </button>
-      </div>
+      </div>}
 
       {/* Filter bar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
+      {!server && <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1 min-w-[180px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
+            aria-label="Cari produk"
             value={query}
             onChange={(e) => applyFilter({ query: e.target.value })}
             placeholder="Cari nama, slug, merek, kategori..."
@@ -124,6 +128,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
           )}
         </div>
         <select
+          aria-label="Filter merek produk"
           value={brand}
           onChange={(e) => applyFilter({ brand: e.target.value })}
           className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors"
@@ -136,6 +141,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
           ))}
         </select>
         <select
+          aria-label="Filter status produk"
           value={status}
           onChange={(e) => applyFilter({ status: e.target.value })}
           className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors"
@@ -154,7 +160,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
             Reset
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Results */}
       {filtered.length === 0 ? (
@@ -180,7 +186,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
           )}
         </div>
       ) : (
-        <TableShell>
+        <TableShell scrollLabel="Daftar produk B2B">
           <thead>
             <tr>
               <Th>Produk</Th>
@@ -206,7 +212,7 @@ export default function ProductListClient({ products }: { products: ProductRow[]
                     <div className="min-w-0">
                       {p.deleted_at == null ? (
                         <Link
-                          href={`/admin/produk/${p.id}`}
+                          href={server?.detailHref(p.id) ?? `/admin/produk/${p.id}`}
                           className="font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block truncate"
                         >
                           {p.name}
@@ -243,12 +249,12 @@ export default function ProductListClient({ products }: { products: ProductRow[]
                   {p.deleted_at == null ? (
                     <>
                       <Link
-                        href={`/admin/produk/${p.id}`}
+                        href={server?.detailHref(p.id) ?? `/admin/produk/${p.id}`}
                         className="inline-flex mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline"
                       >
                         Edit
                       </Link>
-                      <DeleteProductButton id={p.id} name={p.name} redirectTo="/admin/produk" />
+                      <DeleteProductButton id={p.id} name={p.name} redirectTo={server ? undefined : "/admin/produk"} />
                     </>
                   ) : (
                     <RestoreProductButton id={p.id} name={p.name} />
@@ -262,10 +268,10 @@ export default function ProductListClient({ products }: { products: ProductRow[]
 
       {/* Pagination */}
       <PaginationBar
-        totalItems={filtered.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? filtered.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="produk"
       />
     </div>

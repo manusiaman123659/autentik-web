@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Archive } from "lucide-react";
 import { deleteOrder } from "@/lib/actions/store";
 import { useToast } from "@/components/admin/Toast";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
+import { buttonClass } from "./ui";
 
 export default function OrderDeleteButton({
   orderId,
@@ -23,32 +24,35 @@ export default function OrderDeleteButton({
 
   const handleConfirm = async () => {
     setBusy(true);
-    const result = await deleteOrder(orderId);
-    setBusy(false);
-    toast(result.success ? "success" : "error", result.message);
-    setOpen(false);
-    if (result.success) {
-      router.push("/admin/orders");
-      router.refresh();
-    }
+    try {
+      const result = await deleteOrder(orderId);
+      toast(result.success ? "success" : "error", result.message);
+      setOpen(false);
+      if (result.success) {
+        router.push("/admin/orders");
+        router.refresh();
+      }
+    } finally { setBusy(false); }
   };
 
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
         disabled={disabled}
         title={disabled ? "Selesaikan rekonsiliasi pembayaran sebelum mengarsipkan pesanan." : undefined}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        className={buttonClass("secondary")}
       >
-        <Trash2 size={15} />
-        Hapus Pesanan
+        <Archive size={15} aria-hidden="true" />
+        Arsipkan Pesanan
       </button>
       {open && (
         <ConfirmDialog
-          title={`Hapus pesanan ${orderCode}?`}
-          description="Pesanan akan dihapus permanen beserta item-nya. Hanya pesanan berstatus Dibatalkan yang bisa dihapus."
-          confirmLabel="Hapus Permanen"
+          title={`Arsipkan pesanan ${orderCode}?`}
+          description="Pesanan disembunyikan dari daftar aktif. Data pesanan dan item tetap disimpan. Ketentuan rekonsiliasi pembayaran tetap berlaku."
+          confirmLabel="Arsipkan"
+          tone="primary"
           onConfirm={handleConfirm}
           onCancel={() => setOpen(false)}
           busy={busy}

@@ -83,3 +83,90 @@ export function resolveWhatsAppContacts(value: unknown): ResolvedWhatsAppContact
     mikaSales: resolveWhatsAppContact(contacts, "mika_product_sales"),
   };
 }
+
+export interface PublicContactChannel {
+  id: string;
+  label: string;
+  division: string;
+  number: string;
+}
+
+export interface PublicContactChannels {
+  ppicAka: WhatsAppContact | null;
+  mikaSales: WhatsAppContact | null;
+  additional: PublicContactChannel[];
+}
+
+const publicNumberPattern = /^[1-9][0-9]{9,14}$/;
+const publicUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const publicControlPattern = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const publicHtmlPattern = /<\/?[a-z][^>]*>/i;
+const emptyPublicChannels = (): PublicContactChannels => ({ ppicAka: null, mikaSales: null, additional: [] });
+
+function readObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function onlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).every(key => keys.includes(key));
+}
+
+function readText(value: unknown, max: number, required: boolean): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (text.length > max || publicControlPattern.test(text) || publicHtmlPattern.test(text)) return null;
+  if (required && !text) return null;
+  return text;
+}
+
+function readOrder(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1000 ? value : null;
+}
+
+function readSystemSlot(value: unknown): { contact: WhatsAppContact | null; valid: boolean } {
+  const raw = readObject(value);
+  if (!raw) return { contact: null, valid: false };
+  if (raw.active === false) return { contact: null, valid: onlyKeys(raw, ["active"]) };
+  if (raw.active !== true || !onlyKeys(raw, ["label", "division", "number", "active", "sort_order"])) return { contact: null, valid: false };
+  const label = readText(raw.label, 80, true);
+  const division = readText(raw.division, 100, false);
+  const number = typeof raw.number === "string" && publicNumberPattern.test(raw.number) ? raw.number : null;
+  const order = readOrder(raw.sort_order);
+  return label !== null && division !== null && number && order !== null ? { contact: { label, number }, valid: true } : { contact: null, valid: false };
+}
+
+function readAdditional(value: unknown): { contacts: (PublicContactChannel & { sort_order: number })[]; valid: boolean } {
+  if (!Array.isArray(value) || value.length > 50) return { contacts: [], valid: false };
+  const ids = new Set<string>();
+  const contacts: (PublicContactChannel & { sort_order: number })[] = [];
+  for (const item of value) {
+    const raw = readObject(item);
+    if (!raw || raw.active !== true || !onlyKeys(raw, ["id", "label", "division", "number", "active", "sort_order"])) return { contacts: [], valid: false };
+    const id = typeof raw.id === "string" && publicUuidPattern.test(raw.id) ? raw.id : null;
+    const label = readText(raw.label, 80, true);
+    const division = readText(raw.division, 100, false);
+    const number = typeof raw.number === "string" && publicNumberPattern.test(raw.number) ? raw.number : null;
+    const order = readOrder(raw.sort_order);
+    if (!id || ids.has(id.toLowerCase()) || label === null || division === null || !number || order === null) return { contacts: [], valid: false };
+    ids.add(id.toLowerCase());
+    contacts.push({ id, label, division, number, sort_order: order });
+  }
+  contacts.sort((a, b) => a.sort_order - b.sort_order || (a.id.toLowerCase() < b.id.toLowerCase() ? -1 : 1));
+  return { contacts, valid: true };
+}
+
+/** Public v2 projection only. Any malformed field fails the whole document closed. */
+export function parsePublicContactChannels(value: unknown): PublicContactChannels {
+  const raw = readObject(value);
+  if (!raw || raw.schemaVersion !== 2 || !onlyKeys(raw, ["schemaVersion", "ppicAka", "mikaSales", "additionalContacts"])) return emptyPublicChannels();
+  const ppicAka = readSystemSlot(raw.ppicAka);
+  const mikaSales = readSystemSlot(raw.mikaSales);
+  const additional = readAdditional(raw.additionalContacts);
+  if (!ppicAka.valid || !mikaSales.valid || !additional.valid) return emptyPublicChannels();
+  // Active contacts may legitimately share a number; only IDs identify a contact.
+  return {
+    ppicAka: ppicAka.contact,
+    mikaSales: mikaSales.contact,
+    additional: additional.contacts.map(item => ({ id: item.id, label: item.label, division: item.division, number: item.number })),
+  };
+}

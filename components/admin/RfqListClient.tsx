@@ -9,6 +9,7 @@ import { deleteRfqAction } from "@/lib/actions/rfq";
 import { Badge, TableShell, Th, Td, formatDateTime } from "@/components/admin/ui";
 import PaginationBar from "@/components/admin/PaginationBar";
 import { useToast } from "@/components/admin/Toast";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -35,6 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
+  const server = useAdminList();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
@@ -42,14 +44,14 @@ export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
   const router = useRouter();
 
   const filteredList =
-    statusFilter === "all"
+    server || statusFilter === "all"
       ? rfqList
       : rfqList.filter((r) => r.status === statusFilter);
 
   const totalPages = Math.max(1, Math.ceil(filteredList.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = filteredList.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? filteredList : filteredList.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   function handleDelete(rfqId: string, rfqCode: string) {
     if (!window.confirm(`Yakin ingin mengarsipkan RFQ ${rfqCode}?`)) return;
@@ -73,7 +75,7 @@ export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
   return (
     <div className="space-y-4">
       {/* Status Filter */}
-      <div className="flex items-center gap-3">
+      {!server && <div className="flex items-center gap-3">
         <label
           htmlFor="rfq-status-filter"
           className="text-sm font-medium text-slate-600 dark:text-slate-400"
@@ -97,9 +99,9 @@ export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
             {filteredList.length} dari {rfqList.length} RFQ
           </span>
         )}
-      </div>
+      </div>}
 
-      <TableShell>
+      <TableShell scrollLabel="Daftar permintaan penawaran">
         <thead>
           <tr>
             <Th>Kode RFQ</Th>
@@ -120,7 +122,7 @@ export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
             >
               <Td>
                 <Link
-                  href={`/admin/rfq/${r.id}`}
+                  href={server?.detailHref(r.id) ?? `/admin/rfq/${r.id}`}
                   className="font-mono font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block"
                 >
                   {r.rfq_code}
@@ -165,10 +167,10 @@ export default function RfqListClient({ rfqList }: { rfqList: RfqRow[] }) {
       </TableShell>
 
       <PaginationBar
-        totalItems={filteredList.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? filteredList.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="permintaan"
       />
     </div>

@@ -13,11 +13,14 @@ import {
 } from "@/lib/actions/brands";
 import { useToast } from "@/components/admin/Toast";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
+import AdminCreateLink from "./AdminCreateLink";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
 export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
+  const server = useAdminList();
   const router = useRouter();
   const { toast } = useToast();
   const [query, setQuery] = useState("");
@@ -28,6 +31,7 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
   const [sortDraft, setSortDraft] = useState<Record<string, number>>({});
 
   const filtered = useMemo(() => {
+    if (server) return brands;
     let list = brands;
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -42,12 +46,12 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
       list = list.filter((b) => (status === "active" ? b.is_active : !b.is_active));
     }
     return list;
-  }, [brands, query, status]);
+  }, [brands, query, status, server]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? filtered : filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const filterActive = query !== "" || status !== "all";
 
@@ -60,11 +64,12 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
   const handleDelete = async () => {
     if (!pendingDelete) return;
     setBusy(true);
-    const result = await deleteBrand(pendingDelete.id);
-    setBusy(false);
-    toast(result.success ? "success" : "error", result.message);
-    setPendingDelete(null);
-    if (result.success) router.refresh();
+    try {
+      const result = await deleteBrand(pendingDelete.id);
+      toast(result.success ? "success" : "error", result.message);
+      setPendingDelete(null);
+      if (result.success) router.refresh();
+    } finally { setBusy(false); }
   };
 
   const handleToggle = async (b: BrandRow) => {
@@ -100,10 +105,11 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
   return (
     <div className="space-y-4">
       {/* Filter bar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
+      {!server && <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1 min-w-[180px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
+            aria-label="Cari merek"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -124,6 +130,7 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
           )}
         </div>
         <select
+          aria-label="Filter status merek"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
@@ -145,7 +152,7 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
             Reset
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Results */}
       {filtered.length === 0 ? (
@@ -159,15 +166,15 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
             Tambahkan merek baru atau ubah kata kunci pencarian.
           </p>
-          <Link
-            href="/admin/merek/new"
+          <AdminCreateLink
+            kind="brand" href="/admin/merek/new"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors"
           >
             Tambah Merek
-          </Link>
+          </AdminCreateLink>
         </div>
       ) : (
-        <TableShell>
+        <TableShell scrollLabel="Daftar merek">
           <thead>
             <tr>
               <Th>Merek</Th>
@@ -201,7 +208,7 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
                       </div>
                       <div className="min-w-0">
                         <Link
-                          href={`/admin/merek/${b.id}`}
+                          href={server?.detailHref(b.id) ?? `/admin/merek/${b.id}`}
                           className="font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block truncate"
                         >
                           {b.name}
@@ -248,7 +255,7 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
                   </Td>
                   <Td className="text-right whitespace-nowrap">
                     <Link
-                      href={`/admin/merek/${b.id}`}
+                      href={server?.detailHref(b.id) ?? `/admin/merek/${b.id}`}
                       className="inline-flex mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline"
                     >
                       Edit
@@ -270,10 +277,10 @@ export default function BrandListClient({ brands }: { brands: BrandRow[] }) {
       )}
 
       <PaginationBar
-        totalItems={filtered.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? filtered.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="merek"
       />
 

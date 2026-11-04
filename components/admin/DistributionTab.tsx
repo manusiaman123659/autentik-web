@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Loader2, MapPin, Network, Plus, Save, Trash2, X } from "lucide-react";
+import { Archive, Building2, Loader2, MapPin, Network, Plus, Save, X } from "lucide-react";
 import type { DistributionEntityRow } from "@/lib/admin-data";
 import {
   deleteDistributionEntity,
@@ -13,12 +13,17 @@ import {
   DISTRIBUTION_TYPE_LABELS,
   type DistributionType,
 } from "@/lib/validations/distributionSchema";
-import { Badge, FieldError, TableShell, Td, Th, inputClass, labelClass } from "@/components/admin/ui";
+import { Badge, TableShell, Td, Th, buttonClass, inputClass, labelClass } from "@/components/admin/ui";
+import { useEditorialForm } from "./EditorialForm";
 import { SortCell, VisibleToggle } from "@/components/admin/RelasiBits";
 import MediaUploadField from "@/components/admin/MediaUploadField";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import PaginationBar from "@/components/admin/PaginationBar";
 import { useToast } from "@/components/admin/Toast";
+import { draftVersion } from "@/lib/admin-draft-recovery";
+import type { DraftIdentity } from "@/lib/admin-draft-recovery";
+import { AdminRelasiBoundary } from "./useAdminCreateIdentity";
+import { buildCreateHref, buildRelasiSelectionHref } from "@/lib/admin-create-identity";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -97,9 +102,13 @@ function typeTone(type: DistributionType) {
 }
 
 export default function DistributionTab({ entities }: { entities: DistributionEntityRow[] }) {
+  const [page, setPage] = useState(1);
+  return <AdminRelasiBoundary kind="distribution" recordIds={entities.map(row => row.id)}>{identity => <DistributionTabFields entities={entities} identity={identity} page={page} setPage={setPage} />}</AdminRelasiBoundary>;
+}
+function DistributionTabFields({ entities, identity, page, setPage }: { entities: DistributionEntityRow[]; identity: DraftIdentity | null; page: number; setPage: (page: number) => void }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [form, setForm] = useState<FormState | null>(null);
+  const [form, setForm] = useState<FormState | null>(() => identity ? identity.recordId ? entities.find(row => row.id === identity.recordId) ? rowToForm(entities.find(row => row.id === identity.recordId)!) : { ...emptyForm, id: identity.recordId } : { ...emptyForm } : null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -108,7 +117,10 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
   const uploadBusy = useRef(false);
   const submitLock = useRef(false);
   const [pendingDelete, setPendingDelete] = useState<DistributionEntityRow | null>(null);
-  const [page, setPage] = useState(1);
+  const [formRef, editor] = useEditorialForm({ value: form, busy, uploading, enabled: !!form, focusOnOpen: true, errors,
+    recovery: { identity: identity ?? { kind: "distribution", recordId: null }, version: draftVersion(entities.find(row => row.id === form?.id)),
+      normalizeSource: source => rowToForm(source.record as unknown as DistributionEntityRow), apply: value => { resetUpload(); setForm(value as FormState | null); setErrors({}); } },
+    ids: { logoUrl: "distribution-logo" }, labels: { name: "Nama perusahaan", legalName: "Nama legal", shortName: "Nama singkat", distributionType: "Tipe", parentId: "Parent distributor", marketSegment: "Segmen pasar", regionLabel: "Label wilayah", city: "Kota", province: "Provinsi", address: "Alamat", contactName: "Nama PIC", phone: "Telepon", email: "Email", websiteUrl: "Website", description: "Deskripsi", sortOrder: "Urutan", logoUrl: "Logo perusahaan" } });
 
   const totalPages = Math.max(1, Math.ceil(entities.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -122,7 +134,7 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
     uploadBusy.current = false; setUploading(false);
   };
 
-  const closeForm = () => { resetUpload(); setForm(null); setErrors({}); };
+  const closeForm = () => { editor.accept(); editor.reset(null); resetUpload(); setForm(null); setErrors({}); router.replace(buildRelasiSelectionHref(location.pathname + location.search + location.hash, "distribution", null), { scroll: false }); };
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => (current ? { ...current, [key]: value } : current));
@@ -135,6 +147,7 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (editor.recoverySubmitBlocked) return;
     if (!form || uploadBusy.current || submitLock.current) return;
     const session = activeSession.current;
     submitLock.current = true;
@@ -142,43 +155,56 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
     setErrors({});
     try {
       const result = await saveDistributionEntity(form);
-      if (session !== activeSession.current) return;
+      if (session !== activeSession.current || !editor.isCurrent()) return;
       if (!result.success) {
+        editor.report(result.message);
         setErrors(result.errors ?? {}); toast("error", result.message); return;
       }
+      if (!form.id && !editor.completeCreate()) return;
       toast("success", result.message); closeForm(); router.refresh();
     } catch {
-      if (session === activeSession.current) toast("error", "Gagal menyimpan jaringan distribusi. Silakan coba lagi.");
+      if (session === activeSession.current && editor.isCurrent()) { editor.markUnknown(); editor.report("Penyimpanan jaringan distribusi belum dapat dikonfirmasi. Draft tetap tersedia."); }
     } finally {
       submitLock.current = false; setBusy(false);
     }
   };
 
   const handleToggle = async (entity: DistributionEntityRow) => {
+    if (editor.recoveryBlocked) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
+    try {
     const result = await toggleDistributionEntity(entity.id, !entity.is_active);
-    setBusy(false);
     toast(result.success ? "success" : "error", result.message);
     if (result.success) router.refresh();
+    } catch { toast("error", "Status distribusi belum dapat diperbarui. Periksa data sebelum mencoba kembali."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   const commitSort = async (entity: DistributionEntityRow, next: number) => {
-    if (next === entity.sort_order) return;
+    if (editor.recoveryBlocked) return;
+    if (next === entity.sort_order || submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
+    try {
     const result = await saveDistributionEntity({ ...rowToForm(entity), sortOrder: next });
-    setBusy(false);
     toast(result.success ? "success" : "error", result.message);
     if (result.success) router.refresh();
+    } catch { toast("error", "Urutan distribusi belum dapat disimpan. Nilai isian tetap tersedia."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   const handleDelete = async () => {
+    if (editor.recoveryBlocked) return;
     if (!pendingDelete) return;
     setBusy(true);
-    const result = await deleteDistributionEntity(pendingDelete.id);
-    setBusy(false);
-    toast(result.success ? "success" : "error", result.message);
-    setPendingDelete(null);
-    if (result.success) router.refresh();
+    try {
+      const result = await deleteDistributionEntity(pendingDelete.id);
+      toast(result.success ? "success" : "error", result.message);
+      setPendingDelete(null);
+      if (result.success) router.refresh();
+    } finally { setBusy(false); }
   };
 
   return (
@@ -186,12 +212,12 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => {
-            resetUpload();
-            setForm({ ...emptyForm });
-            setErrors({});
-          }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0EA5A0] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0C8C87]"
+          data-relasi-focus="distribution:new"
+          onClick={() => editor.leave(() => {
+            try { router.push(buildCreateHref(location.pathname + location.search + location.hash, "distribution", crypto.randomUUID()), { scroll: false }); }
+            catch { toast("error", "Identitas formulir baru belum dapat dibuat. Silakan coba kembali."); }
+          }, false, "new-instance")}
+          className={buttonClass()}
         >
           <Plus size={15} />
           Tambah Jaringan
@@ -199,7 +225,9 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
       </div>
 
       {form && (
-        <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <form ref={formRef} noValidate aria-busy={busy} onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          {editor.feedback}
+          <fieldset disabled={busy || editor.recoveryBlocked} className="contents">
           <div className="mb-6 flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -211,104 +239,107 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
             </div>
             <button
               type="button"
-              onClick={closeForm}
+              onClick={() => editor.leave(closeForm)}
               aria-label="Tutup form"
-              className="text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-slate-200"
+              className={buttonClass("quiet")}
             >
               <X size={18} />
             </button>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white sm:col-span-2">Identitas dan struktur jaringan</h4>
             <div>
-              <label className={labelClass}>Nama Perusahaan *</label>
-              <input className={inputClass} value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="PT Contoh Distribusi" />
-              <FieldError message={errors.name} />
+              <label htmlFor={editor.id("name")} className={labelClass}>Nama Perusahaan *</label>
+              <input {...editor.field("name", true)} className={inputClass} value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="PT Contoh Distribusi" />
+              {editor.error("name")}
             </div>
             <div>
-              <label className={labelClass}>Nama Legal</label>
-              <input className={inputClass} value={form.legalName} onChange={(e) => setField("legalName", e.target.value)} placeholder="Kosongkan jika sama dengan nama" />
-              <FieldError message={errors.legalName} />
+              <label htmlFor={editor.id("legalName")} className={labelClass}>Nama Legal (opsional)</label>
+              <input {...editor.field("legalName")} className={inputClass} value={form.legalName} onChange={(e) => setField("legalName", e.target.value)} placeholder="Kosongkan jika sama dengan nama" />
+              {editor.error("legalName")}
             </div>
             <div>
-              <label className={labelClass}>Nama Singkat</label>
-              <input className={inputClass} value={form.shortName} onChange={(e) => setField("shortName", e.target.value)} placeholder="Contoh: MIKA" />
-              <FieldError message={errors.shortName} />
+              <label htmlFor={editor.id("shortName")} className={labelClass}>Nama Singkat (opsional)</label>
+              <input {...editor.field("shortName")} className={inputClass} value={form.shortName} onChange={(e) => setField("shortName", e.target.value)} placeholder="Contoh: MIKA" />
+              {editor.error("shortName")}
             </div>
             <div>
-              <label className={labelClass}>Tipe *</label>
-              <select className={inputClass} value={form.distributionType} onChange={(e) => setField("distributionType", e.target.value as DistributionType)}>
+              <label htmlFor={editor.id("distributionType")} className={labelClass}>Tipe *</label>
+              <select {...editor.field("distributionType", true)} className={inputClass} value={form.distributionType} onChange={(e) => setField("distributionType", e.target.value as DistributionType)}>
                 {Object.entries(DISTRIBUTION_TYPE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
               </select>
-              <FieldError message={errors.distributionType} />
+              {editor.error("distributionType")}
             </div>
             <div>
-              <label className={labelClass}>Parent Distributor</label>
-              <select className={inputClass} value={form.parentId} onChange={(e) => setField("parentId", e.target.value)}>
+              <label htmlFor={editor.id("parentId")} className={labelClass}>Parent Distributor (opsional)</label>
+              <select {...editor.field("parentId")} className={inputClass} value={form.parentId} onChange={(e) => setField("parentId", e.target.value)}>
                 <option value="">Tanpa parent</option>
                 {entities.filter((entity) => entity.id !== form.id).map((entity) => (
                   <option key={entity.id} value={entity.id}>{entity.name}</option>
                 ))}
               </select>
-              <FieldError message={errors.parentId} />
+              {editor.error("parentId")}
             </div>
             <div>
-              <label className={labelClass}>Segmen Pasar</label>
-              <input className={inputClass} value={form.marketSegment} onChange={(e) => setField("marketSegment", e.target.value)} placeholder="Isi sesuai sumber terverifikasi" />
-              <FieldError message={errors.marketSegment} />
+              <label htmlFor={editor.id("marketSegment")} className={labelClass}>Segmen Pasar (opsional)</label>
+              <input {...editor.field("marketSegment")} className={inputClass} value={form.marketSegment} onChange={(e) => setField("marketSegment", e.target.value)} placeholder="Isi sesuai sumber terverifikasi" />
+              {editor.error("marketSegment")}
             </div>
             <div>
-              <label className={labelClass}>Label Wilayah</label>
-              <input className={inputClass} value={form.regionLabel} onChange={(e) => setField("regionLabel", e.target.value)} placeholder="Contoh: Jawa Tengah" />
-              <FieldError message={errors.regionLabel} />
+              <label htmlFor={editor.id("regionLabel")} className={labelClass}>Label Wilayah (opsional)</label>
+              <input {...editor.field("regionLabel")} className={inputClass} value={form.regionLabel} onChange={(e) => setField("regionLabel", e.target.value)} placeholder="Contoh: Jawa Tengah" />
+              {editor.error("regionLabel")}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Kota</label>
-                <input className={inputClass} value={form.city} onChange={(e) => setField("city", e.target.value)} />
-                <FieldError message={errors.city} />
+                <label htmlFor={editor.id("city")} className={labelClass}>Kota (opsional)</label>
+                <input {...editor.field("city")} className={inputClass} value={form.city} onChange={(e) => setField("city", e.target.value)} />
+                {editor.error("city")}
               </div>
               <div>
-                <label className={labelClass}>Provinsi</label>
-                <input className={inputClass} value={form.province} onChange={(e) => setField("province", e.target.value)} />
-                <FieldError message={errors.province} />
+                <label htmlFor={editor.id("province")} className={labelClass}>Provinsi (opsional)</label>
+                <input {...editor.field("province")} className={inputClass} value={form.province} onChange={(e) => setField("province", e.target.value)} />
+                {editor.error("province")}
               </div>
             </div>
+            <h4 className="border-t border-slate-200 pt-4 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-white sm:col-span-2">Alamat dan kontak perusahaan (opsional)</h4>
             <div className="sm:col-span-2">
-              <label className={labelClass}>Alamat</label>
-              <textarea className={`${inputClass} min-h-20 resize-y`} value={form.address} onChange={(e) => setField("address", e.target.value)} />
-              <FieldError message={errors.address} />
+              <label htmlFor={editor.id("address")} className={labelClass}>Alamat (opsional)</label>
+              <textarea {...editor.field("address")} className={`${inputClass} min-h-20 resize-y`} value={form.address} onChange={(e) => setField("address", e.target.value)} />
+              {editor.error("address")}
             </div>
             <div>
-              <label className={labelClass}>Nama PIC</label>
-              <input className={inputClass} value={form.contactName} onChange={(e) => setField("contactName", e.target.value)} />
-              <FieldError message={errors.contactName} />
+              <label htmlFor={editor.id("contactName")} className={labelClass}>Nama PIC (opsional)</label>
+              <input {...editor.field("contactName")} className={inputClass} value={form.contactName} onChange={(e) => setField("contactName", e.target.value)} />
+              {editor.error("contactName")}
             </div>
             <div>
-              <label className={labelClass}>Telepon</label>
-              <input className={inputClass} value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
-              <FieldError message={errors.phone} />
+              <label htmlFor={editor.id("phone")} className={labelClass}>Telepon (opsional)</label>
+              <input {...editor.field("phone")} type="tel" className={inputClass} value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
+              {editor.error("phone")}
             </div>
             <div>
-              <label className={labelClass}>Email</label>
-              <input type="email" className={inputClass} value={form.email} onChange={(e) => setField("email", e.target.value)} />
-              <FieldError message={errors.email} />
+              <label htmlFor={editor.id("email")} className={labelClass}>Email (opsional)</label>
+              <input {...editor.field("email")} type="email" className={inputClass} value={form.email} onChange={(e) => setField("email", e.target.value)} />
+              {editor.error("email")}
             </div>
             <div>
-              <label className={labelClass}>Website</label>
-              <input className={inputClass} value={form.websiteUrl} onChange={(e) => setField("websiteUrl", e.target.value)} placeholder="https://example.com" />
-              <FieldError message={errors.websiteUrl} />
+              <label htmlFor={editor.id("websiteUrl")} className={labelClass}>Website (opsional)</label>
+              <input {...editor.field("websiteUrl")} className={inputClass} value={form.websiteUrl} onChange={(e) => setField("websiteUrl", e.target.value)} placeholder="https://example.com" />
+              {editor.error("websiteUrl")}
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass}>Deskripsi / Peran</label>
-              <textarea className={`${inputClass} min-h-20 resize-y`} value={form.description} onChange={(e) => setField("description", e.target.value)} placeholder="Contoh: Marketing dan Distribusi" />
-              <FieldError message={errors.description} />
+              <label htmlFor={editor.id("description")} className={labelClass}>Deskripsi / Peran (opsional)</label>
+              <textarea {...editor.field("description")} className={`${inputClass} min-h-20 resize-y`} value={form.description} onChange={(e) => setField("description", e.target.value)} placeholder="Contoh: Marketing dan Distribusi" />
+              {editor.error("description")}
             </div>
             <div className="sm:col-span-2">
               <MediaUploadField key={formSession} id="distribution-logo" label="Logo Perusahaan" value={form.logoUrl}
-                pathPrefix="distribution" errorContext="Logo jaringan distribusi" disabled={busy} fieldError={errors.logoUrl}
+                recovery={editor.resource("logo")}
+                pathPrefix="distribution" errorContext="Logo jaringan distribusi" disabled={busy || editor.recoveryBlocked} fieldError={errors.logoUrl}
                 onChange={(url) => { if (activeSession.current === formSession) setField("logoUrl", url); }}
                 onUploadingChange={(value) => {
                   if (activeSession.current !== formSession) return;
@@ -316,9 +347,9 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
                 }} />
             </div>
             <div>
-              <label className={labelClass}>Urutan</label>
-              <input type="number" min={0} max={9999} className={inputClass} value={form.sortOrder} onChange={(e) => setField("sortOrder", Number(e.target.value) || 0)} />
-              <FieldError message={errors.sortOrder} />
+              <label htmlFor={editor.id("sortOrder")} className={labelClass}>Urutan</label>
+              <input {...editor.field("sortOrder")} type="number" min={0} max={9999} className={inputClass} value={form.sortOrder} onChange={(e) => setField("sortOrder", Number(e.target.value) || 0)} />
+              {editor.error("sortOrder")}
             </div>
             <div className="flex items-end pb-2">
               <label className="flex cursor-pointer items-center gap-3">
@@ -329,12 +360,13 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-6">
-            <button type="button" onClick={closeForm} className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Batal</button>
-            <button type="submit" disabled={busy || uploading} className="inline-flex items-center gap-2 rounded-lg bg-[#0EA5A0] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0C8C87] disabled:opacity-60">
+            <button type="button" onClick={() => editor.leave(closeForm)} className={buttonClass("secondary")}>Batal</button>
+            <button type="submit" disabled={busy || uploading || editor.recoverySubmitBlocked} className={buttonClass()}>
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               Simpan
             </button>
           </div>
+          </fieldset>
         </form>
       )}
 
@@ -370,11 +402,11 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
                     {(entity.region_label || entity.city || entity.province) ? <span className="flex items-center gap-1"><MapPin size={12} />{entity.region_label || entity.city || entity.province}</span> : <span>Belum ada wilayah</span>}
                   </div>
                 </Td>
-                <Td><VisibleToggle checked={entity.is_active} disabled={busy} onToggle={() => handleToggle(entity)} /></Td>
-                <Td><SortCell value={entity.sort_order} disabled={busy} onCommit={(next) => commitSort(entity, next)} /></Td>
+                <Td><VisibleToggle checked={entity.is_active} disabled={busy || editor.recoveryBlocked} onToggle={() => handleToggle(entity)} /></Td>
+                <Td><SortCell value={entity.sort_order} disabled={busy || editor.recoveryBlocked} onCommit={(next) => commitSort(entity, next)} /></Td>
                 <Td className="whitespace-nowrap text-right">
-                  <button type="button" onClick={() => { resetUpload(); setForm(rowToForm(entity)); setErrors({}); }} className="mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline">Edit</button>
-                  <button type="button" onClick={() => setPendingDelete(entity)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-1.5 text-red-500 transition-colors hover:border-red-300 hover:bg-red-50 dark:border-red-800 dark:hover:border-red-700 dark:hover:bg-red-950/40"><Trash2 size={13} />Hapus</button>
+                  <button type="button" data-relasi-focus={`distribution:${entity.id}`} onClick={() => editor.leave(() => { if (form?.id === entity.id) { if (editor.recoveryAvailable) void editor.discard(); else { resetUpload(); const next = rowToForm(entity); editor.reset(next); setForm(next); setErrors({}); } return; } router.push(buildRelasiSelectionHref(location.pathname + location.search + location.hash, "distribution", entity.id), { scroll: false }); })} className="mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline">Edit</button>
+                  <button type="button" disabled={editor.recoveryBlocked} onClick={() => setPendingDelete(entity)} className={buttonClass("secondary", "sm")}><Archive size={13} aria-hidden="true" />Arsipkan</button>
                 </Td>
               </tr>
             ))}
@@ -385,7 +417,7 @@ export default function DistributionTab({ entities }: { entities: DistributionEn
       <PaginationBar totalItems={entities.length} itemsPerPage={ITEMS_PER_PAGE} page={safePage} onPageChange={setPage} noun="jaringan" />
 
       {pendingDelete && (
-        <ConfirmDialog title={`Hapus "${pendingDelete.name}"?`} description="Data akan dihapus secara soft-delete dan tidak lagi tampil di halaman publik." onConfirm={handleDelete} onCancel={() => setPendingDelete(null)} busy={busy} />
+        <ConfirmDialog title={`Arsipkan "${pendingDelete.name}"?`} description="Data diarsipkan dan tidak lagi tampil di halaman publik. Record tetap disimpan." confirmLabel="Arsipkan" tone="primary" onConfirm={handleDelete} onCancel={() => setPendingDelete(null)} busy={busy} />
       )}
     </div>
   );

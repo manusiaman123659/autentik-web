@@ -12,13 +12,20 @@ import { HERO_MAIN_BRAND_IDS, heroSlidesReadSchema } from "@/lib/validations/her
 import { logError } from "@/lib/logger";
 import type { ProductRow } from "@/lib/admin-data";
 import {
-  parseWhatsAppContacts,
-  resolveWhatsAppContact,
-  resolveWhatsAppContacts,
+  parsePublicContactChannels,
   type CommunicationIntent,
+  type PublicContactChannels,
   type ResolvedWhatsAppContacts,
   type WhatsAppContact,
 } from "@/lib/communication";
+import {
+  parsePublicContactPageContent,
+  parsePublicOffice,
+  parsePublicSocials,
+  type PublicCompanyOffice,
+  type PublicContactPageContent,
+  type PublicSocialLink,
+} from "@/lib/contact-page-content";
 import { getMikaJobs } from "@/lib/api/mika-career";
 import type { MikaJobQueryParams, MikaJobsResponse } from "@/types/mika-career";
 import { getSafeRecruitmentUrl } from "@/lib/recruitment-url";
@@ -281,25 +288,45 @@ export async function getRecruitmentUrl(): Promise<string | null> {
   return getSafeRecruitmentUrl(value?.url);
 }
 
-async function getWhatsAppSettingValue(): Promise<unknown | null> {
+export interface PublicContactSettings {
+  channels: PublicContactChannels;
+  office: PublicCompanyOffice | null;
+  socials: PublicSocialLink[];
+  content: PublicContactPageContent;
+}
+
+export async function getPublicContactSettings(locale: string): Promise<PublicContactSettings> {
   const supabase = await getSupabase();
   const { data, error } = await supabase
     .from("site_settings")
-    .select("value")
-    .eq("key", "whatsapp")
-    .maybeSingle();
-  if (error || !data) return null;
-  return (data as { value: unknown }).value;
+    .select("key,value")
+    .in("key", ["whatsapp", "contact", "socials", "contact_page"]);
+  if (error) {
+    logError("getPublicContactSettings", error);
+    return { channels: { ppicAka: null, mikaSales: null, additional: [] }, office: null, socials: [], content: {} };
+  }
+  const rows = new Map((data ?? []).map((row: { key: string; value: unknown }) => [row.key, row.value]));
+  return {
+    channels: parsePublicContactChannels(rows.get("whatsapp")),
+    office: parsePublicOffice(rows.get("contact")),
+    socials: parsePublicSocials(rows.get("socials")),
+    content: parsePublicContactPageContent(rows.get("contact_page"), locale),
+  };
+}
+
+export async function getPublicContactChannels(): Promise<PublicContactChannels> {
+  return (await getPublicContactSettings("id")).channels;
 }
 
 export async function getWhatsAppContact(intent: CommunicationIntent): Promise<WhatsAppContact | null> {
-  const value = await getWhatsAppSettingValue();
-  return resolveWhatsAppContact(parseWhatsAppContacts(value), intent);
+  const channels = await getPublicContactChannels();
+  const isAka = intent === "aka_component_inquiry" || intent === "aka_commerce_support" || intent === "aka_order_support";
+  return isAka ? channels.ppicAka : channels.mikaSales;
 }
 
 export async function getWhatsAppContacts(): Promise<ResolvedWhatsAppContacts> {
-  const value = await getWhatsAppSettingValue();
-  return resolveWhatsAppContacts(value);
+  const channels = await getPublicContactChannels();
+  return { ppicAka: channels.ppicAka, mikaSales: channels.mikaSales };
 }
 
 export async function getOwnedLegacyTransferBankAccount(orderCode: string): Promise<BankAccount | null> {

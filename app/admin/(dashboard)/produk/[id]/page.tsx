@@ -6,10 +6,11 @@ import ProductEditor from "@/components/admin/ProductEditor";
 import { readManagedProductTranslations } from "@/lib/admin-product-translations";
 import { parseEditorSnapshot, type ProductTranslationEditorSnapshot } from "@/lib/product-translation-editor";
 import type { HotspotItem, PhotoHotspotItem } from "@/components/admin/ProductForm";
+import { adminListReturnHref } from "@/lib/admin-list";
 
 interface Props {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string | string[] }>;
+  searchParams: Promise<{ created?: string | string[]; returnTo?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -20,7 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AdminProdukEditPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const created = (await searchParams).created === "1";
+  const search = await searchParams;
+  const created = search.created === "1";
   const [product, brands, techDocs, hotspots, photoHotspots] = await Promise.all([
     getProduct(id),
     listBrands(),
@@ -57,7 +59,7 @@ export default async function AdminProdukEditPage({ params, searchParams }: Prop
 
   return (
     <div>
-      <PageHeader title="Edit Produk B2B" description={product.name} backHref="/admin/produk" />
+      <PageHeader title="Edit Produk B2B" description={product.name} backHref={adminListReturnHref("products", search.returnTo)} />
       {created && (
         <div
           role="status"

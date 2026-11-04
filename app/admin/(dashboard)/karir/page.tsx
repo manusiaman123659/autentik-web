@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Briefcase } from "lucide-react";
-import { listCareers, getRecruitmentUrlSetting } from "@/lib/admin-data";
-import { PageHeader, EmptyState } from "@/components/admin/ui";
-import CareerListClient from "@/components/admin/CareerListClient";
+import { getRecruitmentUrlSetting } from "@/lib/admin-data";
+import type { AdminSearchParams } from "@/lib/admin-list";
+import { PageHeader } from "@/components/admin/ui";
+import AdminListSection from "@/components/admin/AdminListSection";
 import RecruitmentForm from "@/components/admin/RecruitmentForm";
+import AdminCreateLink from "@/components/admin/AdminCreateLink";
 
 export const metadata: Metadata = {
   title: "Karir | Autentik CMS",
 };
 
-export default async function AdminKarirPage() {
-  const careers = await listCareers();
+export default async function AdminKarirPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
   const recruitmentUrl = await getRecruitmentUrlSetting();
 
   return (
@@ -18,25 +18,14 @@ export default async function AdminKarirPage() {
       <PageHeader
         title="Karir"
         description="Arsip lowongan lokal. Lowongan publik berasal dari Recruitment API PT Autentik Karya Analitika; arsip ini tidak dipublikasikan sebagai fallback."
-        actionLabel="Tambah Lowongan"
-        actionHref="/admin/karir/new"
+        action={<AdminCreateLink kind="career" href="/admin/karir/new">Tambah Lowongan</AdminCreateLink>}
       />
 
       <div className="mb-8">
         <RecruitmentForm initialUrl={recruitmentUrl} />
       </div>
 
-      {careers.length === 0 ? (
-        <EmptyState
-          icon={<Briefcase size={26} />}
-          title="Belum ada lowongan"
-          description="Tambahkan arsip lowongan lokal. Lowongan publik dikelola melalui Recruitment API."
-          actionHref="/admin/karir/new"
-          actionLabel="Tambah Lowongan"
-        />
-      ) : (
-        <CareerListClient careers={careers} />
-      )}
+      <AdminListSection kind="careers" searchParams={searchParams} />
     </div>
   );
 }
