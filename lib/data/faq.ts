@@ -15,7 +15,7 @@ export const faqItems: FaqItem[] = [
     question: "Jam operasional & cara menghubungi sales",
     keywords: ["jam", "operasional", "buka", "kontak", "hubungi", "sales", "telepon", "jam kerja"],
     answer:
-      "Kami beroperasi Senin–Jumat pukul 08.00–17.00 WIB. Buka halaman /contact untuk memilih PPIC AKA bagi kebutuhan komponen dan pesanan, atau Admin MIKA bagi kebutuhan produk, sparepart, custom, dan distribusi.",
+      "Kami beroperasi Senin–Jumat pukul 08.00–17.00 WIB. Buka halaman /contact untuk memilih Admin AKA bagi kebutuhan komponen dan pesanan, atau Admin MIKA bagi kebutuhan produk, sparepart, custom, dan distribusi.",
   },
   {
     id: "order-b2b",
@@ -57,20 +57,20 @@ export const faqItems: FaqItem[] = [
     question: "Estimasi pengiriman & biaya ongkir",
     keywords: ["kirim", "pengiriman", "ongkir", "estimasi", "lama", "packing", "logistik"],
     answer:
-      "Estimasi pengiriman 2–7 hari kerja tergantung wilayah tujuan. Untuk bantuan pengiriman pesanan Marketplace Komponen, hubungi PPIC AKA melalui WhatsApp dan sertakan kode pesanan.",
+      "Estimasi pengiriman 2–7 hari kerja tergantung wilayah tujuan. Untuk bantuan pengiriman pesanan Marketplace Komponen, hubungi Admin AKA melalui WhatsApp dan sertakan kode pesanan.",
   },
   {
     id: "track-order",
     question: "Cara cek status pesanan",
     keywords: ["track", "cek", "status", "pesanan", "kode", "resi", "order", "kemana"],
     answer:
-      "Kode pesanan dan ringkasan ditampilkan setelah checkout dan tersedia pada riwayat pesanan akun Anda. Untuk bantuan status pesanan Marketplace Komponen, hubungi PPIC AKA melalui WhatsApp dan sebutkan kode pesanan.",
+      "Kode pesanan dan ringkasan ditampilkan setelah checkout dan tersedia pada riwayat pesanan akun Anda. Untuk bantuan status pesanan Marketplace Komponen, hubungi Admin AKA melalui WhatsApp dan sebutkan kode pesanan.",
   },
   {
     id: "complaint",
     question: "Kontak untuk komplain / keluhan",
     keywords: ["komplain", "keluhan", "masalah", "garansi", "retur", "pengaduan"],
     answer:
-      "Sampaikan keluhan melalui formulir /contact. Untuk pesanan Marketplace Komponen, pilih WhatsApp PPIC AKA dan sertakan kode pesanan; untuk produk, sparepart, custom, atau distribusi, pilih Admin MIKA.",
+      "Sampaikan keluhan melalui formulir /contact. Untuk pesanan Marketplace Komponen, pilih WhatsApp Admin AKA dan sertakan kode pesanan; untuk produk, sparepart, custom, atau distribusi, pilih Admin MIKA.",
   },
 ];

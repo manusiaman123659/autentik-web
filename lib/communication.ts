@@ -58,7 +58,7 @@ export function parseWhatsAppContacts(value: unknown): ParsedWhatsAppContacts {
   const legacyNumber = normalizeWhatsAppNumber(raw.number);
 
   return {
-    ppicAka: parseContact(raw.ppicAka, "PPIC AKA"),
+    ppicAka: parseContact(raw.ppicAka, "Admin AKA"),
     mikaSales: parseContact(raw.mikaSales, "Admin MIKA"),
     legacy: legacyNumber ? { label: "WhatsApp", number: legacyNumber } : null,
   };

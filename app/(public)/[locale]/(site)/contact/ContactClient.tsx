@@ -318,18 +318,22 @@ export default function ContactClient({
                     {copy("support.description", t("support.description"))}
                   </p>
                   <div className="flex flex-col items-start gap-2">
-                    <WhatsAppButton
-                      number={ppicAkaNumber}
-                      label={t("support.components")}
-                      message={t("support.componentsMessage")}
-                      variant="link"
-                    />
-                    <WhatsAppButton
-                      number={mikaSalesNumber}
-                      label={t("support.sales")}
-                      message={t("support.salesMessage")}
-                      variant="link"
-                    />
+                    {ppicAkaNumber && (
+                      <WhatsAppButton
+                        number={ppicAkaNumber}
+                        label={t("support.components")}
+                        message={t("support.componentsMessage")}
+                        variant="link"
+                      />
+                    )}
+                    {mikaSalesNumber && (
+                      <WhatsAppButton
+                        number={mikaSalesNumber}
+                        label={t("support.sales")}
+                        message={t("support.salesMessage")}
+                        variant="link"
+                      />
+                    )}
                     {additionalContacts.map((contact) => (
                       <WhatsAppButton
                         key={contact.id}

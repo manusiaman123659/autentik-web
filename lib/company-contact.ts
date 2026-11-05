@@ -122,7 +122,7 @@ export function toContactSettingsSnapshot(rows: ContactSettingRow[]): ContactSet
   const rawPage = byKey.has("contact_page") ? contactObject(byKey.get("contact_page")!.value) : {};
   const readRoutingContact = (key: typeof ROUTING_CONTACT_IDS[number], index: number) => {
     const raw = rawWa[key] && typeof rawWa[key] === "object" && !Array.isArray(rawWa[key]) ? rawWa[key] as Record<string, unknown> : {};
-    return editableContact(raw, key === "ppicAka" ? "PPIC AKA" : "PPIC MIKA", index);
+    return editableContact(raw, key === "ppicAka" ? "Admin AKA" : "Admin MIKA", index);
   };
   const whatsapp: WhatsAppSettingsInput = { ppicAka: readRoutingContact("ppicAka", 0), mikaSales: readRoutingContact("mikaSales", 1) };
   const additional = (rawWa.additionalContacts ?? []) as Record<string, unknown>[];
@@ -197,8 +197,12 @@ export function orderedRoutingContacts(value: unknown) {
   }).sort((a, b) => a.sort_order - b.sort_order || ROUTING_CONTACT_IDS.indexOf(a.id) - ROUTING_CONTACT_IDS.indexOf(b.id));
 }
 
+export type CompanyContactCard = {
+  id: string; label: string; division: string; number: string; active: boolean; sort_order: number; system: boolean;
+};
+
 /** Admin list / Phase B data contract only; never a sales/order routing resolver. */
-export function orderedCompanyContacts(value: unknown) {
+export function orderedCompanyContacts(value: unknown): CompanyContactCard[] {
   const raw = contactObject(value);
   const core = ROUTING_CONTACT_IDS.map(id => ({ ...contactObject(raw[id]), id, system: true }));
   const additional = (Array.isArray(raw.additionalContacts) ? raw.additionalContacts : [])
@@ -214,4 +218,23 @@ export function orderedCompanyContacts(value: unknown) {
     const left = a.id.toLowerCase(), right = b.id.toLowerCase();
     return left < right ? -1 : left > right ? 1 : 0;
   });
+}
+
+/** Presentation only. The ppicAka database label stays untouched for persistence. */
+export function companyContactDisplayLabel(item: Pick<CompanyContactCard, "id" | "label">): string {
+  return item.id === "ppicAka" ? "Admin AKA" : item.label || "Kontak baru";
+}
+
+export function visibleCompanyContacts<T extends Pick<CompanyContactCard, "id" | "active">>(
+  contacts: readonly T[], showInactiveSystem: boolean,
+): T[] {
+  return contacts.filter(item => item.id !== "mikaSales" || item.active || showInactiveSystem);
+}
+
+export function companyContactRanks(
+  contacts: readonly Pick<CompanyContactCard, "id">[], index: number, direction: -1 | 1,
+): Map<string, number> {
+  const order = [...contacts];
+  [order[index], order[index + direction]] = [order[index + direction], order[index]];
+  return new Map(order.map((item, rank) => [item.id, rank]));
 }

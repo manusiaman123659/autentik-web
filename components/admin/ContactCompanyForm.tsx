@@ -6,7 +6,7 @@ import { Archive, ArrowDown, ArrowUp, Check, Eye, Loader2, Plus, Save, Trash2 } 
 import { Card, Badge, FieldError, inputClass, labelClass } from "@/components/admin/ui";
 import { useToast } from "@/components/admin/Toast";
 import { saveCompanyContactSettings } from "@/lib/actions/companyContact";
-import { orderedCompanyContacts, type ContactSettingsSnapshot } from "@/lib/company-contact";
+import { companyContactDisplayLabel, companyContactRanks, orderedCompanyContacts, visibleCompanyContacts, type ContactSettingsSnapshot } from "@/lib/company-contact";
 import {
   CONTACT_EDITORIAL_FIELDS, CONTACT_LOCALES, ROUTING_CONTACT_IDS, SOCIAL_PLATFORMS, MAX_ADDITIONAL_CONTACTS,
   companySettingsSaveSchema, companyContactSchema, whatsAppSettingsSchema, socialSettingsSchema,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/validations/companyContactSchema";
 
 const PANELS: { key: CompanySettingKey; label: string }[] = [
-  { key: "contact", label: "Informasi Perusahaan" }, { key: "whatsapp", label: "Kontak PPIC & Perusahaan" },
+  { key: "contact", label: "Informasi Perusahaan" }, { key: "whatsapp", label: "Kontak WhatsApp & Perusahaan" },
   { key: "socials", label: "Media Sosial" }, { key: "contact_page", label: "Konten Halaman" },
 ];
 const LOCALES = { id: "Indonesia", en: "English", "zh-CN": "简体中文" };
@@ -60,6 +60,7 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
   const [locale, setLocale] = useState<ContactLocale>("id");
   const [editingContactId, setEditingContactId] = useState<string>("ppicAka");
   const [contactView, setContactView] = useState<"current" | "archive">("current");
+  const [showInactiveSystem, setShowInactiveSystem] = useState(false);
   const [draft, setDraft] = useState(() => ({ contact: initial.contact.value, whatsapp: initial.whatsapp.value, socials: initial.socials.value, contact_page: initial.contact_page.value }));
   const [saved, setSaved] = useState<Record<string, string>>(() => signatures(initial));
   const [versions, setVersions] = useState(() => Object.fromEntries(PANELS.map(({ key }) => [key, initial[key].updatedAt])) as Record<CompanySettingKey, string | null>);
@@ -89,6 +90,7 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
   const waPreview = whatsAppSettingsSchema.safeParse(draft.whatsapp);
   const socialPreview = socialSettingsSchema.safeParse(draft.socials);
   const contactCards = orderedCompanyContacts(draft.whatsapp);
+  const visibleContactCards = visibleCompanyContacts(contactCards, showInactiveSystem);
 
   useEffect(() => {
     if (!anyDirty && !busy) return;
@@ -136,11 +138,12 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
     edited();
   }
   function moveContact(index: number, direction: -1 | 1) {
-    const order = [...contactCards]; [order[index], order[index + direction]] = [order[index + direction], order[index]];
-    const ranks = new Map(order.map((item, rank) => [item.id, rank]));
+    const ranks = companyContactRanks(visibleContactCards, index, direction);
     setDraft(prev => ({ ...prev, whatsapp: {
-      ...prev.whatsapp, ppicAka: { ...prev.whatsapp.ppicAka, sort_order: ranks.get("ppicAka")! }, mikaSales: { ...prev.whatsapp.mikaSales, sort_order: ranks.get("mikaSales")! },
-      additionalContacts: prev.whatsapp.additionalContacts.map(item => ({ ...item, sort_order: ranks.get(item.id)! })),
+      ...prev.whatsapp,
+      ppicAka: ranks.has("ppicAka") ? { ...prev.whatsapp.ppicAka, sort_order: ranks.get("ppicAka")! } : prev.whatsapp.ppicAka,
+      mikaSales: ranks.has("mikaSales") ? { ...prev.whatsapp.mikaSales, sort_order: ranks.get("mikaSales")! } : prev.whatsapp.mikaSales,
+      additionalContacts: prev.whatsapp.additionalContacts.map(item => ranks.has(item.id) ? { ...item, sort_order: ranks.get(item.id)! } : item),
     } })); edited();
   }
   function editContact(id: string) {
@@ -245,19 +248,19 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
 
           <section id="contact-panel-whatsapp" role="tabpanel" aria-labelledby="contact-tab-whatsapp" hidden={panel !== "whatsapp"}>
             <Card className="space-y-5 p-4 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold text-slate-900 dark:text-white">Kontak PPIC & Perusahaan</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Kelola kontak universal tanpa pengaturan pesan. Dua kontak sistem tetap dipakai untuk routing existing; kontak tambahan tidak mengambil alih tujuan produk, RFQ, checkout, atau order.</p></div><button type="button" className={SECONDARY + " shrink-0"} onClick={addContact} disabled={draft.whatsapp.additionalContacts.length >= MAX_ADDITIONAL_CONTACTS}><Plus size={16} aria-hidden="true" />Tambah Kontak</button></div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">2 kontak sistem · {draft.whatsapp.additionalContacts.length}/{MAX_ADDITIONAL_CONTACTS} kontak tambahan. Kontak tambahan aktif tampil di situs setelah database dan deployment siap.</p>
+              <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold text-slate-900 dark:text-white">Kontak WhatsApp & Perusahaan</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Kelola kontak universal tanpa pengaturan pesan. Kontak sistem tetap dipakai untuk routing existing; kontak tambahan tidak mengambil alih tujuan produk, RFQ, checkout, atau order.</p></div><button type="button" className={SECONDARY + " shrink-0"} onClick={addContact} disabled={draft.whatsapp.additionalContacts.length >= MAX_ADDITIONAL_CONTACTS}><Plus size={16} aria-hidden="true" />Tambah Kontak</button></div>
+              <p className="text-xs text-slate-600 dark:text-slate-300">{draft.whatsapp.additionalContacts.length}/{MAX_ADDITIONAL_CONTACTS} kontak tambahan. Kontak tambahan aktif tampil di situs setelah database dan deployment siap.</p>
               <p className="text-xs text-slate-600 dark:text-slate-300">Nomor nonaktif/arsip hanya dapat dibaca pengelola berizin. Jangan masukkan credentials atau catatan internal yang bukan data kontak.</p>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Kelompok kontak"><button type="button" className={SECONDARY} aria-pressed={contactView === "current"} onClick={() => setContactView("current")}>Kontak aktif/nonaktif</button><button type="button" className={SECONDARY} aria-pressed={contactView === "archive"} onClick={() => setContactView("archive")}>Arsip kontak (privat)</button></div>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kelompok kontak"><button type="button" className={SECONDARY} aria-pressed={contactView === "current"} onClick={() => setContactView("current")}>Kontak aktif/nonaktif</button><button type="button" className={SECONDARY} aria-pressed={contactView === "archive"} onClick={() => setContactView("archive")}>Arsip kontak (privat)</button>{contactView === "current" && <label className="flex min-h-11 w-fit items-center gap-3 text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" className="h-4 w-4 accent-[#0EA5A0]" checked={showInactiveSystem} onChange={event => setShowInactiveSystem(event.target.checked)} />Tampilkan kontak sistem nonaktif</label>}</div>
               {contactView === "archive" && <div className="space-y-3">{!initial.whatsapp.archivedContacts?.length && <p className="text-sm text-slate-600 dark:text-slate-300">Belum ada arsip privat pada snapshot ini. Muat ulang setelah penyimpanan untuk memperbarui daftar.</p>}{initial.whatsapp.archivedContacts?.map(item => <div key={item.id} className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><h4 className="font-semibold text-slate-900 dark:text-white">{item.label}</h4><p className="text-slate-700 dark:text-slate-200">{item.division}</p><p className="break-all text-slate-700 dark:text-slate-200">+{item.number}</p><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Diarsipkan {new Date(item.archived_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} · Read-only, tidak dapat dipulihkan atau dihapus permanen melalui form ini.</p></div>)}</div>}
-              {contactView === "current" && contactCards.map((item, index) => {
+              {contactView === "current" && visibleContactCards.map((item, index) => {
                 const id = item.id;
                 const additionalIndex = draft.whatsapp.additionalContacts.findIndex(row => row.id === id);
                 const prefix = item.system ? id : "additionalContacts." + id;
                 const errorPrefix = item.system ? id : "additionalContacts." + additionalIndex;
                 return <div key={id} data-contact-id={id} className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="break-words font-semibold text-slate-900 dark:text-white">{item.system ? (id === "ppicAka" ? "PPIC AKA" : "PPIC MIKA") : item.label || "Kontak baru"}</h4><Badge tone={item.active ? "teal" : "slate"} className={BADGE_TEXT}>{item.active ? "Aktif" : "Nonaktif"}</Badge></div><p className="mt-1 break-words text-sm text-slate-700 dark:text-slate-200">{item.system ? item.label : item.division || "Divisi belum diisi"}</p><p className="mt-1 break-all text-xs text-slate-600 dark:text-slate-300">{item.number || "Nomor belum diisi"} · Urutan {index + 1}{item.system ? " · Kontak sistem" : ""}</p></div>
-                    <div className="flex flex-wrap gap-2"><button type="button" className={SECONDARY} aria-label={"Naikkan urutan " + id} disabled={index === 0} onClick={() => moveContact(index, -1)}><ArrowUp size={16} aria-hidden="true" /></button><button type="button" className={SECONDARY} aria-label={"Turunkan urutan " + id} disabled={index === contactCards.length - 1} onClick={() => moveContact(index, 1)}><ArrowDown size={16} aria-hidden="true" /></button><button type="button" className={SECONDARY} aria-label={"Edit " + (item.label || "kontak baru")} aria-expanded={editingContactId === id} aria-controls={"contact-edit-" + id} onClick={() => editContact(id)}>Edit</button>{!item.system && <button type="button" className={SECONDARY} aria-label={"Arsipkan " + (item.label || "kontak baru")} onClick={() => removeContact(id, item.label)}><Archive size={16} aria-hidden="true" />Arsipkan</button>}</div>
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="break-words font-semibold text-slate-900 dark:text-white">{companyContactDisplayLabel(item)}</h4><Badge tone={item.active ? "teal" : "slate"} className={BADGE_TEXT}>{item.active ? "Aktif" : "Nonaktif"}</Badge></div><p className="mt-1 break-words text-sm text-slate-700 dark:text-slate-200">{item.division || (item.system ? "Kontak sistem" : "Divisi belum diisi")}</p><p className="mt-1 break-all text-xs text-slate-600 dark:text-slate-300">{item.number || "Nomor belum diisi"} · Urutan {index + 1}{item.system ? " · Kontak sistem" : ""}</p></div>
+                    <div className="flex flex-wrap gap-2"><button type="button" className={SECONDARY} aria-label={"Naikkan urutan " + id} disabled={index === 0} onClick={() => moveContact(index, -1)}><ArrowUp size={16} aria-hidden="true" /></button><button type="button" className={SECONDARY} aria-label={"Turunkan urutan " + id} disabled={index === visibleContactCards.length - 1} onClick={() => moveContact(index, 1)}><ArrowDown size={16} aria-hidden="true" /></button><button type="button" className={SECONDARY} aria-label={"Edit " + companyContactDisplayLabel(item)} aria-expanded={editingContactId === id} aria-controls={"contact-edit-" + id} onClick={() => editContact(id)}>Edit</button>{!item.system && <button type="button" className={SECONDARY} aria-label={"Arsipkan " + (item.label || "kontak baru")} onClick={() => removeContact(id, item.label)}><Archive size={16} aria-hidden="true" />Arsipkan</button>}</div>
                   </div>
                   <div id={"contact-edit-" + id} hidden={editingContactId !== id} className={editingContactId === id ? "grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800 md:grid-cols-2" : "hidden"}>
                     <Field name={"whatsapp." + prefix + ".label"} label="Nama kontak *" value={item.label} onChange={value => updateManagedContact(id, { label: value })} error={errorFor(errorPrefix + ".label")} />
@@ -267,7 +270,7 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
                   </div>
                 </div>;
               })}
-              {contactView === "current" && draft.whatsapp.additionalContacts.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">Belum ada kontak tambahan. Gunakan Tambah Kontak untuk menyiapkan kontak perusahaan lainnya tanpa mengubah dua kontak sistem.</p>}
+              {contactView === "current" && draft.whatsapp.additionalContacts.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">Belum ada kontak tambahan. Gunakan Tambah Kontak untuk menyiapkan kontak perusahaan lainnya tanpa mengubah kontak sistem.</p>}
             </Card>
           </section>
 
