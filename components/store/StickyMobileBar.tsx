@@ -57,7 +57,7 @@ export default function StickyMobileBar({
   const isReady = fulfillmentType === "ready_stock";
   const canAdd = isReady && purchaseQuantity(minimum, stock, minimum) !== null && effectivePrice != null && (!hasVariants || selectedVariant != null);
   const waMessage = isReady
-    ? `Halo PPIC AKA, saya ingin menanyakan ketersediaan komponen ${product.name}`
+    ? `Halo Admin AKA, saya ingin menanyakan ketersediaan komponen ${product.name}`
     : fulfillmentType === "custom_request"
       ? `Halo Admin MIKA, saya ingin berkonsultasi mengenai kebutuhan custom untuk ${product.name}`
       : `Halo Admin MIKA, saya membutuhkan bantuan terkait sparepart atau pengadaan ${product.name}`;

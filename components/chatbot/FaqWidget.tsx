@@ -350,7 +350,7 @@ export default function FaqWidget() {
               <WhatsAppButton
                 number={waState === "ready" ? waContacts.ppicAka?.number ?? null : null}
                 label="Tanya Komponen"
-                message="Halo PPIC AKA, saya ingin bertanya mengenai komponen atau pesanan Marketplace Komponen."
+                message="Halo Admin AKA, saya ingin bertanya mengenai komponen atau pesanan Marketplace Komponen."
                 variant="button"
                 className="w-full px-2 py-2 rounded-lg text-xs"
               />

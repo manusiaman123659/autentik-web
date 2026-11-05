@@ -506,12 +506,12 @@ export default function OrderConfirmationClient({
               <h2 className="text-base font-bold text-amber-700 dark:text-amber-400">Tindak Lanjut Pembayaran</h2>
             </div>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Pembayaran Anda telah tercatat, tetapi pesanan telah dibatalkan dan tidak akan dilanjutkan. Hubungi PPIC AKA untuk tindak lanjut pembayaran.
+              Pembayaran Anda telah tercatat, tetapi pesanan telah dibatalkan dan tidak akan dilanjutkan. Hubungi Admin AKA untuk tindak lanjut pembayaran.
             </p>
             <WhatsAppButton
               number={waNumber}
-              label="Hubungi PPIC AKA"
-              message={`Halo PPIC AKA, pembayaran pesanan ${code} telah tercatat tetapi pesanannya dibatalkan. Mohon bantuan untuk tindak lanjut.`}
+              label="Hubungi Admin AKA"
+              message={`Halo Admin AKA, pembayaran pesanan ${code} telah tercatat tetapi pesanannya dibatalkan. Mohon bantuan untuk tindak lanjut.`}
               variant="button"
               className="mt-3 px-5 py-2.5 rounded-xl text-sm"
             />
@@ -539,13 +539,13 @@ export default function OrderConfirmationClient({
             </div>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               {isCancelledFailed
-                ? "Pembayaran tidak berhasil dan pesanan ini telah dibatalkan. Hubungi PPIC AKA jika Anda memerlukan bantuan lebih lanjut."
-                : "Pembayaran tidak berhasil. Hubungi PPIC AKA agar pesanan dapat ditangani dengan aman."}
+                ? "Pembayaran tidak berhasil dan pesanan ini telah dibatalkan. Hubungi Admin AKA jika Anda memerlukan bantuan lebih lanjut."
+                : "Pembayaran tidak berhasil. Hubungi Admin AKA agar pesanan dapat ditangani dengan aman."}
             </p>
             <WhatsAppButton
               number={waNumber}
-              label="Hubungi PPIC AKA"
-              message={`Halo PPIC AKA, pembayaran pesanan ${code} tercatat gagal. Mohon bantuan untuk tindak lanjut pesanan ini.`}
+              label="Hubungi Admin AKA"
+              message={`Halo Admin AKA, pembayaran pesanan ${code} tercatat gagal. Mohon bantuan untuk tindak lanjut pesanan ini.`}
               variant="button"
               className="mt-3 px-5 py-2.5 rounded-xl text-sm"
             />
@@ -557,7 +557,7 @@ export default function OrderConfirmationClient({
               <h2 className="text-base font-bold" style={{ color: "var(--text-primary)" }}>Pembayaran Dikembalikan</h2>
             </div>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Pengembalian dana untuk pembayaran pesanan ini telah dicatat selesai. Jika dana belum diterima, silakan hubungi PPIC AKA untuk informasi lebih lanjut.
+              Pengembalian dana untuk pembayaran pesanan ini telah dicatat selesai. Jika dana belum diterima, silakan hubungi Admin AKA untuk informasi lebih lanjut.
             </p>
           </div>
         ) : (
@@ -568,7 +568,7 @@ export default function OrderConfirmationClient({
               <>
                 <h2 className="text-base font-bold mb-1" style={{ color: "var(--text-primary)" }}>Instruksi Pembayaran</h2>
                 <p className="text-xs mt-1 mb-5" style={{ color: "var(--text-secondary)" }}>
-                  Silakan transfer ke rekening bank di bawah ini. Setelah transfer, silakan hubungi PPIC AKA via WhatsApp untuk konfirmasi.
+                  Silakan transfer ke rekening bank di bawah ini. Setelah transfer, silakan hubungi Admin AKA via WhatsApp untuk konfirmasi.
                 </p>
 
                 {bankAccount && (
@@ -598,7 +598,7 @@ export default function OrderConfirmationClient({
                   <WhatsAppButton
                     number={waNumber}
                     label="Konfirmasi via WhatsApp"
-                     message={`Halo PPIC AKA, saya ingin konfirmasi pembayaran pesanan komponen dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"} via transfer bank.`}
+                     message={`Halo Admin AKA, saya ingin konfirmasi pembayaran pesanan komponen dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"} via transfer bank.`}
                     variant="button"
                     className="w-full px-6 py-3 rounded-xl text-sm"
                   />
@@ -625,8 +625,8 @@ export default function OrderConfirmationClient({
                 <div className="border-t mt-4 pt-4" style={{ borderColor: "var(--border-subtle)" }}>
                   <WhatsAppButton
                     number={waNumber}
-                     label="Hubungi PPIC AKA"
-                     message={`Halo PPIC AKA, saya ingin menanyakan pesanan COD lama dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
+                     label="Hubungi Admin AKA"
+                     message={`Halo Admin AKA, saya ingin menanyakan pesanan COD lama dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
                     variant="button"
                     className="w-full px-6 py-3 rounded-xl text-sm"
                   />
@@ -736,8 +736,8 @@ export default function OrderConfirmationClient({
                 <div className="border-t mt-4 pt-4" style={{ borderColor: "var(--border-subtle)" }}>
                   <WhatsAppButton
                     number={waNumber}
-                     label="Hubungi PPIC AKA"
-                     message={`Halo PPIC AKA, saya ingin menanyakan pesanan komponen dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
+                     label="Hubungi Admin AKA"
+                     message={`Halo Admin AKA, saya ingin menanyakan pesanan komponen dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
                     variant="button"
                     className="w-full px-6 py-3 rounded-xl text-sm"
                   />
