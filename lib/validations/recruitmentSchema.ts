@@ -7,7 +7,7 @@ export const recruitmentSchema = z.object({
     .trim()
     .refine(
       (v) => v === "" || getSafeRecruitmentUrl(v) !== null,
-      "URL wajib HTTPS pada recruitment.tekna.id tanpa kredensial — kosongkan untuk menonaktifkan tautan cadangan"
+      "URL wajib HTTPS pada career.mikacares.co.id atau recruitment.tekna.id tanpa kredensial — kosongkan untuk menonaktifkan tautan cadangan"
     ),
 });
 

@@ -68,11 +68,11 @@ export default function RecruitmentForm({
                 return next;
               });
             }}
-            placeholder="https://recruitment.tekna.id/"
+            placeholder="https://career.mikacares.co.id/"
           />
           {editor.error("url")}
           <p className="mt-1 text-xs text-slate-400">
-            Hanya origin HTTPS recruitment.tekna.id yang diperbolehkan. Kosongkan untuk menonaktifkan tautan cadangan; URL API valid tetap digunakan.
+            Hanya origin HTTPS career.mikacares.co.id atau recruitment.tekna.id yang diperbolehkan. Kosongkan untuk menonaktifkan tautan cadangan; URL API valid tetap digunakan.
           </p>
         </div>
         <button
