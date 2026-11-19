@@ -81,8 +81,18 @@ ok(form.includes("value={item.label}"), "CMS keeps the database label in the edi
 ok(!form.includes("value={companyContactDisplayLabel(item)}"), "CMS never persists the display label");
 
 const client = read("app/(public)/[locale]/(site)/contact/ContactClient.tsx");
+const page = read("app/(public)/[locale]/(site)/contact/page.tsx");
 ok(client.includes("ppicAkaNumber && ("), "Admin AKA button is guarded by a resolved number");
-ok(client.includes("mikaSalesNumber && ("), "MIKA button is guarded by a resolved number");
+ok(client.includes("additionalContacts.map("), "Marketing contacts stay rendered");
+ok(!client.includes("mikaSalesNumber"), "Contact page never renders Admin MIKA");
+ok(!client.includes('t("support.sales")'), "Contact page does not link the MIKA sales label");
+ok(!page.includes("mikaSalesNumber"), "Contact page does not forward the MIKA number");
+ok(page.includes("ppicAkaNumber="), "Contact page still forwards the AKA number");
+ok(page.includes("additionalContacts="), "Contact page still forwards Marketing contacts");
+
+const fulfillment = read("components/requests/ProductFulfillmentCta.tsx");
+ok(fulfillment.includes("if (!isCustom && !waNumber) return null;"), "MIKA CTA hides when no number is configured");
+ok(!fulfillment.includes('"/contact"'), "MIKA CTA no longer falls back to /contact");
 
 for (const locale of ["id", "en", "zh-CN"]) {
   const text = read(`messages/${locale}/contact.json`);
