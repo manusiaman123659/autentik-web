@@ -33,13 +33,11 @@ const industryOptions = [
 
 export default function ContactClient({
   ppicAkaNumber,
-  mikaSalesNumber,
   additionalContacts = [],
   office = null,
   content = {},
 }: {
   ppicAkaNumber: string | null;
-  mikaSalesNumber: string | null;
   additionalContacts?: PublicContactChannel[];
   office?: PublicCompanyOffice | null;
   content?: PublicContactPageContent;
@@ -323,14 +321,6 @@ export default function ContactClient({
                         number={ppicAkaNumber}
                         label={t("support.components")}
                         message={t("support.componentsMessage")}
-                        variant="link"
-                      />
-                    )}
-                    {mikaSalesNumber && (
-                      <WhatsAppButton
-                        number={mikaSalesNumber}
-                        label={t("support.sales")}
-                        message={t("support.salesMessage")}
                         variant="link"
                       />
                     )}

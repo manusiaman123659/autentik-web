@@ -19,9 +19,9 @@ export default async function ContactPage() {
   const settings = await getPublicContactSettings(locale);
   return (
     <NextIntlClientProvider locale={locale} timeZone="Asia/Jakarta" messages={{ common, navigation, contact: { ui: contact.ui } }}>
+    {/* MIKA is intentionally not listed here; keep it active in CMS so its CTA routing keeps working. */}
     <ContactClient
       ppicAkaNumber={settings.channels.ppicAka?.number ?? null}
-      mikaSalesNumber={settings.channels.mikaSales?.number ?? null}
       additionalContacts={settings.channels.additional}
       office={settings.office}
       content={settings.content}
