@@ -16,6 +16,8 @@ const foreign = (id,company) => ({...aka(id),company:{...aka().company,id:compan
 const json = (body,status=200) => new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 function harness(options={}) {
   const modules=new Map();const requests=[];const dbReads=[];const authCalls=[];
+  let setting=options.recruitmentUrl??'https://recruitment.tekna.id/';
+  const writes=[];
   const data=options.jobs??[aka()];
   const fetcher=async(url,init)=>{
     const parsed=new URL(String(url));requests.push({url:parsed,init});
@@ -35,7 +37,8 @@ function harness(options={}) {
     dbReads.push(table);
     if(table==='careers')throw new Error('UNVERIFIED_LEGACY_QUERY');
     const q={select:()=>q,eq:()=>q,is:()=>q,order:()=>q,limit:()=>q,in:()=>q,
-      maybeSingle:async()=>({data:{value:{url:options.recruitmentUrl??'https://recruitment.tekna.id/'}},error:null}),
+      upsert:async row=>{writes.push(row);setting=row.value.url;return {error:null};},
+      maybeSingle:async()=>({data:{value:{url:setting}},error:null}),
       then:(resolve,reject)=>Promise.resolve({data:[],error:null}).then(resolve,reject)};
     return q;
   };
@@ -52,6 +55,11 @@ function harness(options={}) {
       return {supabaseResponse:response,supabase:{auth:{getUser:async()=>{authCalls.push('getUser');return {data:{user:null}}}}}};
     }},
   };
+  if(options.cms)Object.assign(stubs,{
+    '@/lib/admin':{requireContentManager:async()=>options.denied?null:{id:'fixture-admin'},requireCapability:async()=>({id:'fixture-admin'})},
+    '@/lib/audit':{recordAudit:async()=>{}},
+    'next/cache':{revalidatePath:()=>{}},
+  });
   if(options.realPresentation)stubs['next/link']={__esModule:true,default:props=>require('react').createElement('a',props)};
   const components=new Map();
   function load(name,parent=path.join(root,'index.ts')) {
@@ -75,7 +83,7 @@ function harness(options={}) {
       fetch:fetcher,URL,URLSearchParams,Headers,Response,AbortSignal,Date,setTimeout,clearTimeout},{filename});
     return loadedModule.exports;
   }
-  return {load,requests,dbReads,authCalls};
+  return {load,requests,dbReads,authCalls,writes};
 }
 function elements(node) {
   const result=[];
@@ -145,15 +153,39 @@ async function main() {
   }
   const urlPolicy=h.load('@/lib/recruitment-url');
   const urlSchema=h.load('@/lib/validations/recruitmentSchema').recruitmentSchema;
-  for(const url of [canonical,'https://RECRUITMENT.TEKNA.ID:443/lowongan/42',
+  const mika='https://career.mikacares.co.id/';
+  for(const url of [canonical,'https://RECRUITMENT.TEKNA.ID:443/lowongan/42',mika,'https://career.mikacares.co.id/jobs/42',
+    'http://career.mikacares.co.id/','https://career.mikacares.co.id.evil.example/','https://career.mikacares.co.id@evil.example/',
+    'https:career.mikacares.co.id','https:///career.mikacares.co.id/','https://career.mikacares.co.id\\redirect','https://career.mika\ncares.co.id/',
+    'https://user:pass@career.mikacares.co.id/','https://career.mikacares.co.id:8443/','https://evil.example/?redirect='+mika,
     'https://evil.example/collect','https://recruitment.tekna.id.evil.example/collect',
     'https://user:pass@recruitment.tekna.id/lowongan/42','http://recruitment.tekna.id/lowongan/42',
     'javascript:alert(1)','data:text/html,x','//recruitment.tekna.id/lowongan/42','bad']) {
-    const allowed=[canonical,'https://RECRUITMENT.TEKNA.ID:443/lowongan/42'].includes(url);
+    const allowed=[canonical,'https://RECRUITMENT.TEKNA.ID:443/lowongan/42',mika,'https://career.mikacares.co.id/jobs/42'].includes(url);
     assert.equal(urlPolicy.getSafeRecruitmentUrl(url)!==null,allowed);
     assert.equal(urlSchema.safeParse({url}).success,allowed,'CMS validation shares the same origin policy');checks++;
   }
+  const cms=harness({cms:true});
+  const save=cms.load('@/lib/actions/recruitment').saveRecruitmentUrl;
+  const read=cms.load('@/lib/admin-data').getRecruitmentUrlSetting;
+  for(const url of [mika,canonical,'']) {
+    assert.equal((await save({url})).success,true,'CMS saves trusted URL or disables fallback');
+    assert.equal(await read(),url,'CMS reloads persisted setting');
+    assert.equal(await cms.load('@/lib/public-data').getRecruitmentUrl(),urlPolicy.getSafeRecruitmentUrl(url));checks++;
+  }
+  const writes=cms.writes.length;
+  for(const url of ['http://career.mikacares.co.id/','javascript:alert(1)','data:text/html,x','https://user:pass@career.mikacares.co.id/','bad','https://evil.example/']) {
+    assert.equal((await save({url})).success,false);checks++;
+  }
+  assert.equal(cms.writes.length,writes,'Invalid input never reaches storage');
+  const denied=harness({cms:true,denied:true});
+  assert.equal((await denied.load('@/lib/actions/recruitment').saveRecruitmentUrl({url:mika})).success,false);
+  assert.equal(denied.writes.length,0,'Unauthorized save never reaches storage');checks++;
   for(const test of [
+    {api:canonical,setting:mika,expected:canonical},
+    {api:'https://career.mikacares.co.id/jobs/42',setting:'https://recruitment.tekna.id/',expected:'https://career.mikacares.co.id/jobs/42'},
+    {api:null,setting:mika,expected:mika},
+    {api:'javascript:alert(1)',setting:mika,expected:mika},
     {api:null,setting:'https://recruitment.tekna.id/',expected:'https://recruitment.tekna.id/'},
     {api:null,setting:'https://evil.example/collect',expected:'/contact'},
     {api:'https://evil.example/apply',setting:'https://evil.example/collect',expected:'/contact'},
