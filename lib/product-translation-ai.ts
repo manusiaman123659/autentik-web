@@ -4,7 +4,8 @@ import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import { GenerationError, GENERATION_LIMITS, abortGeneration, type GenerationRequest } from "./product-translation-generation";
 
-const MODEL = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.1-flash-lite";
+// Empty string (e.g. `GEMINI_CHAT_MODEL=` in .env) must fall back too, so use `||` not `??`.
+const MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-3.1-flash-lite";
 
 const SYSTEM_INSTRUCTION = [
   "You are a product localization engine for an industrial IoT and laboratory-equipment catalog.",

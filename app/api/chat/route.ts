@@ -11,7 +11,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const MODEL = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.1-flash-lite";
+// Empty string (e.g. `GEMINI_CHAT_MODEL=` in .env) must fall back too, so use `||` not `??`.
+const MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-3.1-flash-lite";
 const SESSION_COOKIE = "autentik-chat-session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 hari
 const RATE_LIMIT_WINDOW_MINUTES = 60;
