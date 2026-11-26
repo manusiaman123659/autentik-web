@@ -21,20 +21,32 @@ export const LIST_STATUSES = {
   rfq: [["pending", "Menunggu"], ["reviewed", "Ditinjau"], ["quoted", "Penawaran terkirim"], ["rejected", "Ditolak"]],
 } as const;
 export interface AdminListQuery {
-  q: string; status: string; brand: string; category: string; lifecycle: "current" | "archived"; role: string; page: number; pageSize: number;
+  q: string;
+  status: string;
+  brand: string;
+  category: string;
+  lifecycle: "current" | "archived" | "trashed";
+  role: string;
+  page: number;
+  pageSize: number;
 }
 export function parseAdminListQuery(kind: AdminListKind, params: AdminSearchParams): AdminListQuery {
   const spec = ADMIN_LISTS[kind];
-  const text = (key: string) => typeof params[key] === "string" ? params[key].trim() : "";
+  const text = (key: string) => (typeof params[key] === "string" ? params[key].trim() : "");
   const status = text("status");
   const validStatus = "status" in spec && LIST_STATUSES[spec.status].some(([value]) => value === status);
   const numericPage = /^\d+$/.test(text("page")) ? Number(text("page")) : 1;
+  const rawLifecycle = text("lifecycle");
+  const lifecycle: AdminListQuery["lifecycle"] =
+    "lifecycle" in spec && (rawLifecycle === "archived" || rawLifecycle === "trashed")
+      ? rawLifecycle
+      : "current";
   return {
     q: text("q").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 120),
     status: validStatus ? status : "all",
     brand: "brand" in spec ? text("brand").slice(0, 120) : "",
     category: "category" in spec && ["general", "custom_request"].includes(text("category")) ? text("category") : "all",
-    lifecycle: "lifecycle" in spec && text("lifecycle") === "archived" ? "archived" : "current",
+    lifecycle,
     role: "role" in spec && ["super_admin", "admin", "staff", "editor"].includes(text("role")) ? text("role") : "all",
     page: Number.isSafeInteger(numericPage) ? Math.max(1, numericPage) : 1,
     pageSize: [8, 25, 50].includes(Number(text("pageSize"))) ? Number(text("pageSize")) : 8,
@@ -46,7 +58,7 @@ export function adminListHref(kind: AdminListKind, query: AdminListQuery) {
   if (query.status !== "all") params.set("status", query.status);
   if (query.brand) params.set("brand", query.brand);
   if (query.category !== "all") params.set("category", query.category);
-  if (query.lifecycle === "archived") params.set("lifecycle", "archived");
+  if (query.lifecycle === "archived" || query.lifecycle === "trashed") params.set("lifecycle", query.lifecycle);
   if (query.role !== "all") params.set("role", query.role);
   if (query.page > 1) params.set("page", String(query.page));
   if (query.pageSize !== 8) params.set("pageSize", String(query.pageSize));
@@ -56,9 +68,13 @@ export function adminListHref(kind: AdminListKind, query: AdminListQuery) {
 export function adminListReturnHref(kind: AdminListKind | readonly AdminListKind[], value: unknown) {
   const kinds = typeof kind === "string" ? [kind] : kind;
   if (typeof value === "string" && value.length <= 4096) {
-    const match = kinds.find(item => value === ADMIN_LISTS[item].path || value.startsWith(ADMIN_LISTS[item].path + "?"));
+    const match = kinds.find((item) => value === ADMIN_LISTS[item].path || value.startsWith(ADMIN_LISTS[item].path + "?"));
     if (match) return adminListHref(match, parseAdminListQuery(match, Object.fromEntries(new URLSearchParams(value.split("?")[1] ?? ""))));
   }
   return ADMIN_LISTS[kinds[0]].path;
 }
-export interface AdminListPageMeta extends AdminListQuery { total: number; activeSuperCount?: number }
+export interface AdminListPageMeta extends AdminListQuery {
+  total: number;
+  activeSuperCount?: number;
+  canViewTrash?: boolean;
+}

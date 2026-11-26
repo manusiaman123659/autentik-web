@@ -24,20 +24,47 @@ export class AdminListReadError extends Error {
     this.name = "AdminListReadError";
   }
 }
-export interface AdminListResult extends AdminListPageMeta { rows: Record<string, unknown>[]; actorId: string }
+export interface AdminListResult extends AdminListPageMeta {
+  rows: Record<string, unknown>[];
+  actorId: string;
+}
 export async function readAdminList(kind: AdminListKind, params: AdminSearchParams): Promise<AdminListResult> {
   const source = SOURCES[kind];
   const actor = await requireCapability(source.capability);
   const client = await getSupabase();
-  const filters = parseAdminListQuery(kind, params);
-  const select = kind === "rfq" ? "*, products!quotation_requests_product_id_fkey(name)"
-    : kind === "stock" ? "*,variant_summary:product_variants!product_variants_product_id_fkey(count),active_variant_summary:product_variants!product_variants_product_id_fkey(count)"
-    : kind === "staff" ? "id,email,full_name,role,is_active,created_at,updated_at" : "*";
+  const parsedFilters = parseAdminListQuery(kind, params);
+  const isSuperAdmin = actor.role === "super_admin";
+  const isProductLifecycleKind = kind === "products" || kind === "components";
+
+  // Non-super_admin tidak pernah boleh melihat daftar Sampah meskipun query URL dimodifikasi manual.
+  const filters = {
+    ...parsedFilters,
+    lifecycle:
+      parsedFilters.lifecycle === "trashed" && (!isProductLifecycleKind || !isSuperAdmin)
+        ? ("current" as const)
+        : parsedFilters.lifecycle,
+  };
+
+  const select = kind === "rfq"
+    ? "*, products!quotation_requests_product_id_fkey(name)"
+    : kind === "stock"
+      ? "*,variant_summary:product_variants!product_variants_product_id_fkey(count),active_variant_summary:product_variants!product_variants_product_id_fkey(count)"
+      : kind === "staff"
+        ? "id,email,full_name,role,is_active,created_at,updated_at"
+        : "*";
   const query = (head: boolean) => {
     let builder = client.from(source.table).select(head ? "id" : select, head ? { count: "exact", head: true } : undefined);
     if (["products", "components", "stock"].includes(kind)) {
       builder = builder.eq("product_type", kind === "products" ? "b2b_system" : "sparepart");
-      builder = filters.lifecycle === "archived" ? builder.not("deleted_at", "is", null) : builder.is("deleted_at", null);
+      if (kind === "stock") {
+        builder = builder.is("deleted_at", null).is("trashed_at", null);
+      } else if (filters.lifecycle === "trashed") {
+        builder = builder.not("deleted_at", "is", null).not("trashed_at", "is", null);
+      } else if (filters.lifecycle === "archived") {
+        builder = builder.not("deleted_at", "is", null).is("trashed_at", null);
+      } else {
+        builder = builder.is("deleted_at", null).is("trashed_at", null);
+      }
     }
     if (kind === "careers" || kind === "rfq") builder = builder.is("deleted_at", null);
     if (kind === "staff") builder = builder.in("role", ["super_admin", "admin", "staff", "editor"]);
@@ -53,7 +80,7 @@ export async function readAdminList(kind: AdminListKind, params: AdminSearchPara
     if (filters.q) {
       // Literal regex avoids PostgREST's unconditional '*' alias in LIKE patterns.
       const literal = filters.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      search = source.search.map(column => `${column}.imatch."${literal}"`).join(",");
+      search = source.search.map((column) => `${column}.imatch."${literal}"`).join(",");
     }
     if (filters.category === "custom_request") builder = builder.eq("category", "custom_request");
     if (filters.category === "general") builder = builder.or(search ? `and(or(category.eq.general,category.is.null),or(${search}))` : "category.eq.general,category.is.null");
@@ -70,13 +97,13 @@ export async function readAdminList(kind: AdminListKind, params: AdminSearchPara
     const result = await query(false).order(source.sort, { ascending: source.ascending }).order("id", { ascending: true }).range(first, first + filters.pageSize - 1);
     if (result.error || !Array.isArray(result.data) || result.data.length === 0) throw new AdminListReadError(result.error?.code === "42501");
     rows = result.data as unknown as Record<string, unknown>[];
-    if (kind === "stock") rows = rows.map(row => {
-      const total = Array.isArray(row.variant_summary) ? row.variant_summary[0]?.count : undefined;
-      const active = Array.isArray(row.active_variant_summary) ? row.active_variant_summary[0]?.count : undefined;
-      if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(active) || active < 0 || active > total) throw new AdminListReadError();
-      return { ...row, variant_count: total, active_variant_count: active };
+    if (kind === "stock") rows = rows.map((row) => {
+      const totalVariants = Array.isArray(row.variant_summary) ? row.variant_summary[0]?.count : undefined;
+      const activeVariants = Array.isArray(row.active_variant_summary) ? row.active_variant_summary[0]?.count : undefined;
+      if (!Number.isSafeInteger(totalVariants) || totalVariants < 0 || !Number.isSafeInteger(activeVariants) || activeVariants < 0 || activeVariants > totalVariants) throw new AdminListReadError();
+      return { ...row, variant_count: totalVariants, active_variant_count: activeVariants };
     });
-    if (kind === "rfq") rows = rows.map(row => ({ ...row, product_name: (row.products as { name?: string } | null)?.name ?? null }));
+    if (kind === "rfq") rows = rows.map((row) => ({ ...row, product_name: (row.products as { name?: string } | null)?.name ?? null }));
   }
   let activeSuperCount: number | undefined;
   if (kind === "staff") {
@@ -84,7 +111,15 @@ export async function readAdminList(kind: AdminListKind, params: AdminSearchPara
     if (result.error || result.count == null) throw new AdminListReadError(result.error?.code === "42501");
     activeSuperCount = result.count;
   }
-  return { ...filters, page, total, rows, actorId: actor.id, ...(activeSuperCount === undefined ? {} : { activeSuperCount }) };
+  return {
+    ...filters,
+    page,
+    total,
+    rows,
+    actorId: actor.id,
+    ...(isProductLifecycleKind ? { canViewTrash: isSuperAdmin } : {}),
+    ...(activeSuperCount === undefined ? {} : { activeSuperCount }),
+  };
 }
 export const readAdminListDetail = cache(async (kind: "inquiry" | "rfq", id: string) => {
   await requireCapability("operations");

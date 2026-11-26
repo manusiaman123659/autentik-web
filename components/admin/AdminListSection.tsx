@@ -3,6 +3,7 @@ import { readAdminList, AdminListReadError, type AdminListResult } from "@/lib/a
 import type { AdminListKind, AdminSearchParams } from "@/lib/admin-list";
 import type { ProductRow, BrandRow, CareerRow, ContactMessageRow, LeadRow, RfqRow, AuditRow, StaffRow } from "@/lib/admin-data";
 import type { PortfolioRow } from "@/lib/portfolio-types";
+import { getAdminUser } from "@/lib/admin";
 import AdminListContext from "./AdminListContext";
 import { AdminListFailure } from "./AdminListState";
 import ProductListClient from "./ProductListClient";
@@ -26,9 +27,26 @@ export default async function AdminListSection({ kind, searchParams }: { kind: A
     return <AdminListFailure permission={error instanceof AdminListReadError && error.permission} />;
   }
   const { rows, actorId, ...meta } = result;
+  const isProductLifecycleKind = kind === "products" || kind === "components";
+  const [canManageLifecycle, canRestoreTrashed] = isProductLifecycleKind
+    ? [Boolean(await getAdminUser("shipping")), Boolean(await getAdminUser("sensitive"))]
+    : [false, false];
+
   const views = {
-    products: () => <ProductListClient products={rows as unknown as ProductRow[]} />,
-    components: () => <SparepartListClient products={rows as unknown as ProductRow[]} />,
+    products: () => (
+      <ProductListClient
+        products={rows as unknown as ProductRow[]}
+        canManageLifecycle={canManageLifecycle}
+        canRestoreTrashed={canRestoreTrashed}
+      />
+    ),
+    components: () => (
+      <SparepartListClient
+        products={rows as unknown as ProductRow[]}
+        canManageLifecycle={canManageLifecycle}
+        canRestoreTrashed={canRestoreTrashed}
+      />
+    ),
     brands: () => <BrandListClient brands={rows as unknown as BrandRow[]} />,
     careers: () => <CareerListClient careers={rows as unknown as CareerRow[]} />,
     inquiry: () => <InquiryListClient messages={rows as unknown as ContactMessageRow[]} />,
@@ -39,5 +57,9 @@ export default async function AdminListSection({ kind, searchParams }: { kind: A
     stock: () => <StockListClient products={rows as unknown as ProductRow[]} />,
     portfolio: () => <PortfolioListClient entries={rows as unknown as PortfolioRow[]} />,
   };
-  return <AdminListContext kind={kind} meta={meta}>{result.total > 0 || kind === "staff" ? views[kind]() : null}</AdminListContext>;
+  return (
+    <AdminListContext kind={kind} meta={meta}>
+      {result.total > 0 || kind === "staff" ? views[kind]() : null}
+    </AdminListContext>
+  );
 }
