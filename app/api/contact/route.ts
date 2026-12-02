@@ -2,21 +2,50 @@ import { NextRequest, NextResponse } from "next/server";
 import { contactOrCustomSchema } from "@/lib/validations/contactSchema";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { LimitedJsonBodyError, readJsonBodyWithLimit } from "@/lib/limited-json-body";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPublicRateLimit, isHoneypotTriggered } from "@/lib/anti-spam";
 
 const MAX_BODY_BYTES = 16 * 1024;
+const WINDOW_TEN_MINUTES_MS = 10 * 60_000;
 
 export async function POST(request: NextRequest) {
   try {
-    // Global circuit breaker per application instance, not per visitor/IP.
-    if (!checkRateLimit("contact:global", 30, 10 * 60_000).allowed) {
+    const rateLimit = await checkPublicRateLimit(request, {
+      namespace: "contact",
+      ipLimit: 5,
+      ipWindowMs: WINDOW_TEN_MINUTES_MS,
+      globalLimit: 300,
+      globalWindowMs: WINDOW_TEN_MINUTES_MS,
+    });
+    if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat." },
-        { status: 429, headers: { "Retry-After": "600" } },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
       );
     }
 
     const body = await readJsonBodyWithLimit(request, MAX_BODY_BYTES);
+
+    // Silent drop untuk bot yang mengisi field honeypot tanpa menulis ke database.
+    if (isHoneypotTriggered(body)) {
+      const rawCategory =
+        body && typeof body === "object" && "category" in body
+          ? (body as { category?: unknown }).category
+          : undefined;
+      const isCustomSpam = rawCategory === "custom_request";
+      return NextResponse.json(
+        {
+          success: true,
+          message: isCustomSpam
+            ? "Permintaan custom telah diterima. Tim kami akan menghubungi Anda untuk membahas spesifikasi."
+            : "Pertanyaan Anda telah diterima. Tim kami akan segera menghubungi Anda.",
+        },
+        { status: 200 },
+      );
+    }
+
     const parsed = contactOrCustomSchema.safeParse(body);
 
     if (!parsed.success) {
