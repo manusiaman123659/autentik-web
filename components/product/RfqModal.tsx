@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Loader2, Send, CheckCircle, Phone } from "lucide-react";
 import { type RfqFormData } from "@/lib/validations/rfqSchema";
+import HoneypotField from "@/components/ui/HoneypotField";
+import { withHoneypotPayload } from "@/lib/anti-spam";
 import { getRfqErrorCategory, normalizeRfqFieldErrors, RFQ_PRESENTATION_FIELDS, type RfqErrorCategory, type RfqFieldErrors, type RfqPresentationField } from "@/lib/rfq-presentation";
 
 interface RfqModalProps {
@@ -47,6 +49,7 @@ export default function RfqModal({
   const [submitting, setSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<RfqErrorCategory | null>(null);
   const [result, setResult] = useState<{ rfqCode: string; waUrl?: string } | null>(null);
+  const [honeypot, setHoneypot] = useState("");
 
   const handleClose = useCallback(() => {
     setForm({
@@ -63,6 +66,7 @@ export default function RfqModal({
     setErrors({});
     setGeneralError(null);
     setResult(null);
+    setHoneypot("");
     onCloseRef.current();
   }, [productId, productName]);
 
@@ -74,7 +78,7 @@ export default function RfqModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); handleClose(); }
       if (event.key !== "Tab") return;
-      const controls = Array.from(modalRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]') ?? []).filter(element => element.getClientRects().length > 0);
+      const controls = Array.from(modalRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), a[href]') ?? []).filter(element => element.getClientRects().length > 0);
       const first = controls[0]; const last = controls[controls.length - 1];
       if (!first) return;
       if (!modalRef.current?.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
@@ -113,7 +117,7 @@ export default function RfqModal({
       const res = await fetch("/api/rfq", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, productId: productId || "", productName: productName || "" }),
+        body: JSON.stringify(withHoneypotPayload({ ...form, productId: productId || "", productName: productName || "" }, honeypot)),
       });
       const data = await res.json();
 
@@ -211,7 +215,7 @@ export default function RfqModal({
           </div>
         ) : (
           /* Form — wraps body + footer so submit button is inside <form> */
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0"
+          <form onSubmit={handleSubmit} className="relative flex flex-col flex-1 min-h-0"
             onInputCapture={event => { const target = event.target; if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) target.setCustomValidity(""); }}
             onInvalidCapture={event => {
               const target = event.target;
@@ -219,6 +223,7 @@ export default function RfqModal({
               if (RFQ_PRESENTATION_FIELDS.includes(target.name as RfqPresentationField)) target.setCustomValidity(t("checkField", { field: t(`fields.${target.name}`) }));
             }}>
             {/* Scrollable body */}
+            <HoneypotField id="rfq-website-url" value={honeypot} onChange={setHoneypot} />
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               <div>
                 <label htmlFor="rfq-companyName" className={labelClass}>{t("fields.companyName")} *</label>

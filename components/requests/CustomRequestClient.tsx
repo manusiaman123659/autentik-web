@@ -12,6 +12,8 @@ import {
 } from "@/lib/validations/contactSchema";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
+import HoneypotField from "@/components/ui/HoneypotField";
+import { withHoneypotPayload } from "@/lib/anti-spam";
 
 export default function CustomRequestClient({
   productSlug,
@@ -25,6 +27,7 @@ export default function CustomRequestClient({
   const t = useTranslations("requests.custom");
   const validation = { fullName: t("validation.fullName"), email: t("validation.email"), message: t("validation.message") };
   const [submitStatus, setSubmitStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [honeypot, setHoneypot] = useState("");
 
   const {
     register,
@@ -50,11 +53,11 @@ export default function CustomRequestClient({
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(withHoneypotPayload(data, honeypot)),
       });
       if (res.ok) {
         setSubmitStatus("success");
-        reset();
+        setHoneypot(""); reset();
       } else {
         setSubmitStatus("error");
       }
@@ -126,7 +129,8 @@ export default function CustomRequestClient({
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                <form onSubmit={handleSubmit(onSubmit)} className="relative space-y-5">
+                  <HoneypotField id="custom-website-url" value={honeypot} onChange={setHoneypot} />
                   {productName && (
                     <div className="flex items-center gap-3 rounded-xl px-4 py-3 border border-[#0EA5A0]/30 bg-[#0EA5A0]/10">
                       <PackageSearch size={18} className="text-[#0EA5A0] flex-shrink-0" />

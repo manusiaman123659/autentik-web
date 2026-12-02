@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { faqItems } from "@/lib/data/faq";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
+import HoneypotField from "@/components/ui/HoneypotField";
+import { withHoneypotPayload } from "@/lib/anti-spam";
 import { createClient } from "@/utils/supabase/client";
 import { resolveWhatsAppContacts, type ResolvedWhatsAppContacts } from "@/lib/communication";
 
@@ -34,6 +36,7 @@ export default function FaqWidget() {
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
   const [waContacts, setWaContacts] = useState<ResolvedWhatsAppContacts>({
     ppicAka: null,
     mikaSales: null,
@@ -115,13 +118,15 @@ export default function FaqWidget() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify(withHoneypotPayload({ message: text }, honeypot)),
         signal: controller.signal,
       });
       clearTimeout(timer);
       const data = await res.json();
       if (res.ok && data.success && typeof data.reply === "string") {
         setChatMessages((prev) => [...prev, { role: "assistant", text: data.reply }]);
+      } else if (res.status === 429 && typeof data.message === "string") {
+        setChatMessages((prev) => [...prev, { role: "assistant", text: data.message }]);
       } else {
         setChatMessages((prev) => [
           ...prev,
@@ -268,7 +273,8 @@ export default function FaqWidget() {
           </div>
 
           {/* Chat composer */}
-          <div className="shrink-0 px-3 py-2.5 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+          <div className="relative shrink-0 px-3 py-2.5 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+            <HoneypotField id="chat-website-url" value={honeypot} onChange={setHoneypot} />
             <div className="flex items-center gap-2">
               <div
                 className="min-w-0 flex-1 flex items-center gap-2 rounded-lg border px-3 py-2"

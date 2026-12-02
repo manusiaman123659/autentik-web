@@ -15,6 +15,8 @@ import {
 import { createContactSchema, type ContactFormData } from "@/lib/validations/contactSchema";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
+import HoneypotField from "@/components/ui/HoneypotField";
+import { withHoneypotPayload } from "@/lib/anti-spam";
 
 
 const industryOptions = [
@@ -42,6 +44,7 @@ export default function ContactClient({
     "idle" | "loading" | "success" | "error"
   >("idle");
 
+  const [honeypot, setHoneypot] = useState("");
   const {
     register,
     handleSubmit,
@@ -57,10 +60,11 @@ export default function ContactClient({
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(withHoneypotPayload(data, honeypot)),
       });
       if (res.ok) {
         setSubmitStatus("success");
+        setHoneypot("");
         reset();
       } else {
         setSubmitStatus("error");
@@ -117,7 +121,8 @@ export default function ContactClient({
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                  <form onSubmit={handleSubmit(onSubmit)} className="relative space-y-5">
+                    <HoneypotField id="contact-website-url" value={honeypot} onChange={setHoneypot} />
                     {/* Row 1: Name + Email */}
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>

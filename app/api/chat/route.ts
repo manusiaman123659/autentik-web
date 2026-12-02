@@ -6,12 +6,13 @@ import { chatSchema } from "@/lib/validations/chatSchema";
 import { buildChatSystemPrompt } from "@/lib/ai/chat-prompt";
 import { createClient } from "@/utils/supabase/server";
 import { LimitedJsonBodyError, readJsonBodyWithLimit } from "@/lib/limited-json-body";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPublicRateLimit, isHoneypotTriggered } from "@/lib/anti-spam";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const MODEL = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.1-flash-lite";
+// Empty string (e.g. `GEMINI_CHAT_MODEL=` in .env) must fall back too, so use `||` not `??`.
+const MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-3.1-flash-lite";
 const SESSION_COOKIE = "autentik-chat-session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 hari
 const RATE_LIMIT_WINDOW_MINUTES = 60;
@@ -23,22 +24,51 @@ const FALLBACK_REPLY =
 
 export async function POST(request: NextRequest) {
   try {
-    // Global circuit breakers per application instance, not per visitor/IP.
-    const minute = checkRateLimit("chat:global:minute", 10, 60_000);
-    if (!minute.allowed) {
+    const minuteLimit = await checkPublicRateLimit(request, {
+      namespace: "chat:minute",
+      ipLimit: 6,
+      ipWindowMs: 60_000,
+      globalLimit: 120,
+      globalWindowMs: 60_000,
+    });
+    if (!minuteLimit.allowed) {
       return NextResponse.json(
         { success: false, message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat." },
-        { status: 429, headers: { "Retry-After": "60" } },
+        {
+          status: 429,
+          headers: { "Retry-After": String(minuteLimit.retryAfterSeconds) },
+        },
       );
     }
-    if (!checkRateLimit("chat:global:hour", 60, 60 * 60_000).allowed) {
+
+    const hourLimit = await checkPublicRateLimit(request, {
+      namespace: "chat:hour",
+      ipLimit: 20,
+      ipWindowMs: 60 * 60_000,
+      globalLimit: 600,
+      globalWindowMs: 60 * 60_000,
+    });
+    if (!hourLimit.allowed) {
       return NextResponse.json(
         { success: false, message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat." },
-        { status: 429, headers: { "Retry-After": "3600" } },
+        {
+          status: 429,
+          headers: { "Retry-After": String(hourLimit.retryAfterSeconds) },
+        },
       );
     }
 
     const body = await readJsonBodyWithLimit(request, MAX_BODY_BYTES);
+
+    // Jangan panggil Gemini API jika bot mengisi field honeypot.
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({
+        success: true,
+        reply: FALLBACK_REPLY,
+        limited: false,
+      });
+    }
+
     const parsed = chatSchema.safeParse(body);
 
     if (!parsed.success) {

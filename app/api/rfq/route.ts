@@ -6,7 +6,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { rfqSchema } from "@/lib/validations/rfqSchema";
 import { parseWhatsAppContacts, resolveWhatsAppContact } from "@/lib/communication";
 import { LimitedJsonBodyError, readJsonBodyWithLimit } from "@/lib/limited-json-body";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPublicRateLimit, isHoneypotTriggered } from "@/lib/anti-spam";
 
 export const runtime = "nodejs";
 
@@ -14,6 +14,7 @@ const SESSION_COOKIE = "autentik-rfq-session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 hari
 const RATE_LIMIT_WINDOW_MINUTES = 60;
 const RATE_LIMIT_MAX_SUBMISSIONS = 3;
+const WINDOW_TEN_MINUTES_MS = 10 * 60_000;
 const MAX_CODE_ATTEMPTS = 10;
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -25,15 +26,34 @@ function generateRfqCode(): string {
 
 export async function POST(request: NextRequest) {
   try {
-    // Global circuit breaker per application instance, separate from the session RPC quota.
-    if (!checkRateLimit("rfq:global", 20, 10 * 60_000).allowed) {
+    const rateLimit = await checkPublicRateLimit(request, {
+      namespace: "rfq",
+      ipLimit: 5,
+      ipWindowMs: WINDOW_TEN_MINUTES_MS,
+      globalLimit: 200,
+      globalWindowMs: WINDOW_TEN_MINUTES_MS,
+    });
+    if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat." },
-        { status: 429, headers: { "Retry-After": "600" } },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
       );
     }
 
     const body = await readJsonBodyWithLimit(request, MAX_BODY_BYTES);
+
+    // Silent drop untuk bot yang mengisi field honeypot tanpa menyentuh Supabase.
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({
+        success: true,
+        message: "Permintaan penawaran berhasil dikirim.",
+        rfqCode: generateRfqCode(),
+      });
+    }
+
     const parsed = rfqSchema.safeParse(body);
 
     if (!parsed.success) {
