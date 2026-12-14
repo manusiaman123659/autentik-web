@@ -65,12 +65,16 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
   const [saved, setSaved] = useState<Record<string, string>>(() => signatures(initial));
   const [versions, setVersions] = useState(() => Object.fromEntries(PANELS.map(({ key }) => [key, initial[key].updatedAt])) as Record<CompanySettingKey, string | null>);
   const [busy, setBusy] = useState(false);
+  const [conflictPanels, setConflictPanels] = useState<Partial<Record<CompanySettingKey, string>>>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const inFlightRef = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const localeTabs = useRef<(HTMLButtonElement | null)[]>([]);
   const approvedTraversal = useRef(false);
+  const conflictMessage = conflictPanels[panel] ?? null;
+  const isConflictLocked = conflictMessage !== null;
   const currentData = panel === "contact_page" ? draft.contact_page[locale] : draft[panel];
   const currentSignature = JSON.stringify(currentData);
   const savedKey = panel === "contact_page" ? "contact_page." + locale : panel;
@@ -179,14 +183,20 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
   function focusSummary() { requestAnimationFrame(() => summary.current?.focus()); }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || loadError) return;
+    // Circuit breaker: stop all save attempts while a request is in-flight,
+    // load failed, or a 40001 version conflict is active until user reloads.
+    if (busy || inFlightRef.current || loadError || isConflictLocked) return;
     if (!validation.success) { focusSummary(); return; }
     if (!dirty) return;
     const capturedKey = savedKey, capturedSignature = currentSignature, capturedPanel = panel;
+    inFlightRef.current = true;
     setBusy(true); setFeedback(null); setServerErrors({});
     try {
       const result = await saveCompanyContactSettings(validation.data);
       if (!result.success || !result.updatedAt) {
+        if (result.conflict || result.code === "P0409" || result.code === "40001") {
+          setConflictPanels(prev => ({ ...prev, [capturedPanel]: result.message }));
+        }
         setServerErrors(result.errors ?? {});
         setFeedback({ kind: "error", text: result.message }); toast("error", result.message); focusSummary(); return;
       }
@@ -198,7 +208,10 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
     } catch {
       const message = "Penyimpanan belum dapat dikonfirmasi. Draft tetap tersedia; muat ulang untuk memeriksa versi server.";
       setFeedback({ kind: "error", text: message }); toast("error", message); focusSummary();
-    } finally { setBusy(false); }
+    } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
   return <div className="space-y-5">
@@ -219,6 +232,7 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
     <form onSubmit={submit} noValidate aria-busy={busy} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0 space-y-4">
         {loadError && <div role="alert" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"><p>{loadError} Draft tetap tersedia; penyimpanan dikunci sampai data dapat dimuat kembali.</p><button type="button" className={SECONDARY} onClick={() => router.refresh()}>Coba muat ulang tanpa membuang draft</button></div>}
+        {isConflictLocked && <div role="alert" className="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"><p className="font-semibold">Konflik versi data — Penyimpanan dijeda</p><p>{conflictMessage} Tidak ada percobaan simpan ulang otomatis. Muat ulang halaman untuk mengambil versi terbaru dari server.</p><button type="button" className={SECONDARY} onClick={() => window.location.reload()}>Muat ulang data sekarang</button></div>}
         {(Object.keys(errors).length > 0 || feedback?.kind === "error") && <div ref={summary} tabIndex={-1} role="alert" aria-labelledby="contact-errors-heading" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 focus:outline-2 focus:outline-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
           <h3 id="contact-errors-heading" className="font-semibold">{feedback?.kind === "error" ? "Perubahan belum dapat disimpan" : "Periksa isian sebelum menyimpan"}</h3>
           {feedback?.kind === "error" && <p className="mt-1">{feedback.text}</p>}
@@ -300,8 +314,8 @@ function ReadyContactCompanyForm({ initial, loadError }: { initial: ContactSetti
             </Card>
           </section>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-            <div><p className="text-xs font-medium text-slate-600 dark:text-slate-300">Dokumen: {panel}{panel === "contact_page" ? " / " + locale : ""}</p><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Versi data: {versions[panel] ? new Date(versions[panel]!).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "Belum pernah disimpan"}</p><p className="mt-1 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">{busy ? "Menyimpan…" : dirty ? "Belum disimpan" : "Tidak ada perubahan pada dokumen ini"}</p></div>
-            <div className="flex flex-wrap gap-2"><button type="button" className={SECONDARY} onClick={() => { if (!anyDirty || window.confirm("Muat ulang akan membuang semua draft yang belum disimpan. Lanjutkan?")) window.location.reload(); }}>Muat ulang data</button><button type="submit" disabled={busy || !dirty || !validation.success} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0EA5A0] dark:text-[#0B1F3A]">{busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}Simpan {panel === "contact_page" ? "Konten " + LOCALES[locale] : activeLabel}</button></div>
+            <div><p className="text-xs font-medium text-slate-600 dark:text-slate-300">Dokumen: {panel}{panel === "contact_page" ? " / " + locale : ""}</p><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Versi data: {versions[panel] ? new Date(versions[panel]!).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "Belum pernah disimpan"}</p><p className="mt-1 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">{isConflictLocked ? "Konflik versi — muat ulang sebelum menyimpan" : busy ? "Menyimpan…" : dirty ? "Belum disimpan" : "Tidak ada perubahan pada dokumen ini"}</p></div>
+            <div className="flex flex-wrap gap-2"><button type="button" className={SECONDARY} onClick={() => { if (!anyDirty || window.confirm("Muat ulang akan membuang semua draft yang belum disimpan. Lanjutkan?")) window.location.reload(); }}>Muat ulang data</button><button type="submit" disabled={busy || isConflictLocked || !dirty || !validation.success} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0EA5A0] dark:text-[#0B1F3A]">{busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}Simpan {panel === "contact_page" ? "Konten " + LOCALES[locale] : activeLabel}</button></div>
           </div>
         </fieldset>
       </div>

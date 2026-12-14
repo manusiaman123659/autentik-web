@@ -9,7 +9,9 @@ import { companySettingsSaveSchema } from "@/lib/validations/companyContactSchem
 import { mergeCompanySetting } from "@/lib/company-contact";
 import type { ActionResult } from "@/lib/actions/products";
 
-export async function saveCompanyContactSettings(input: unknown): Promise<ActionResult & { updatedAt?: string }> {
+export async function saveCompanyContactSettings(
+  input: unknown,
+): Promise<ActionResult & { updatedAt?: string; conflict?: boolean; code?: string }> {
   const admin = await getAdminUser("content");
   if (!admin) return { success: false, message: "Anda tidak memiliki akses." };
   const parsed = companySettingsSaveSchema.safeParse(input);
@@ -21,7 +23,12 @@ export async function saveCompanyContactSettings(input: unknown): Promise<Action
     }
     return { success: false, message: "Periksa kembali isian pengaturan.", errors };
   }
-  const conflict = { success: false, message: "Data telah berubah. Draft Anda tetap tersedia. Muat ulang data sebelum menyimpan kembali." };
+  const conflict = {
+    success: false,
+    conflict: true,
+    code: "P0409",
+    message: "Data telah berubah. Draft Anda tetap tersedia. Muat ulang data sebelum menyimpan kembali.",
+  };
   try {
     const supabase = createClient(await cookies());
     if (parsed.data.key === "whatsapp") {
@@ -30,7 +37,7 @@ export async function saveCompanyContactSettings(input: unknown): Promise<Action
         p_expected_updated_at: parsed.data.expectedUpdatedAt,
         p_changes: parsed.data.data as never,
       });
-      if (result.error?.code === "40001") return conflict;
+      if (result.error?.code === "P0409" || result.error?.code === "40001") return conflict;
       if (result.error?.code === "42501") return { success: false, message: "Anda tidak memiliki izin untuk mengubah kontak privat." };
       if (result.error?.code === "22023") return { success: false, message: "Periksa data kontak. Nomor nonaktif/arsip tidak boleh masih dipublikasikan kontak aktif lain; kontak sistem dan arsip tidak dapat dihapus/diaktifkan otomatis." };
       if (result.error) return { success: false, message: "Penyimpanan belum dapat dikonfirmasi. Draft tetap tersedia; muat ulang data privat untuk memeriksa status. Tidak ada fallback writer lama." };
