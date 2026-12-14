@@ -5,6 +5,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { getSafeCustomerRedirect } from "@/lib/auth-redirect";
 import { getCanonicalOrigin } from "@/lib/public-url";
 import { APPLICATION_ROLES, isCmsRole } from "@/lib/admin-permissions";
+import {
+  getRecoveryTargetPaths,
+  parseOptionalRecoveryScope,
+  resolveRecoveryScope,
+} from "@/lib/auth-recovery";
 import { getPublicRoute, localizeHref } from "@/i18n/locales";
 
 export async function GET(request: NextRequest) {
@@ -27,11 +32,66 @@ export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const next = requestUrl.searchParams.get("next");
+  const flowType = requestUrl.searchParams.get("type");
+  const recoveryScopeParam = parseOptionalRecoveryScope(
+    requestUrl.searchParams.get("scope"),
+  );
   const oauthError = requestUrl.searchParams.get("error");
   const oauthErrorDesc = requestUrl.searchParams.get("error_description");
 
   // Always compute safe customer redirect target server-side
   const safeNext = getSafeCustomerRedirect(next, "/store");
+
+  // Password recovery PKCE fallback (?code=...&type=recovery)
+  if (flowType === "recovery") {
+    const fallbackForgot = getRecoveryTargetPaths(
+      recoveryScopeParam ?? "customer",
+    ).forgotPath;
+    const redirectRecovery = (path: string) =>
+      NextResponse.redirect(new URL(path, callbackOrigin), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+
+    if (oauthError || !code) {
+      return redirectRecovery(`${fallbackForgot}?error=link_expired`);
+    }
+
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+    const { error: exchangeError } =
+      await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) {
+      return redirectRecovery(`${fallbackForgot}?error=link_expired`);
+    }
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError || !user) {
+      await supabase.auth.signOut();
+      return redirectRecovery(`${fallbackForgot}?error=link_expired`);
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role, is_active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError || !profile) {
+      await supabase.auth.signOut();
+      return redirectRecovery(`${fallbackForgot}?error=link_expired`);
+    }
+
+    const resolvedScope = resolveRecoveryScope(profile, recoveryScopeParam);
+    if (!resolvedScope) {
+      await supabase.auth.signOut();
+      return redirectRecovery(`${fallbackForgot}?error=unauthorized_role`);
+    }
+
+    return redirectRecovery(getRecoveryTargetPaths(resolvedScope).resetPath);
+  }
 
   // If OAuth provider returned an error or user cancelled
   if (oauthError || !code) {

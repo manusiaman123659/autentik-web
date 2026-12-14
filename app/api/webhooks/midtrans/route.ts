@@ -1,10 +1,11 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import {
   MIDTRANS_WEBHOOK_ORDER_SELECT,
   processMidtransNotification,
   type MidtransWebhookDependencies,
   type MidtransWebhookOrder,
 } from "@/lib/payments/midtransWebhook";
+import { notifyOrderPaid } from "@/lib/email/notifications";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 export const runtime = "nodejs";
@@ -51,6 +52,29 @@ function createWebhookDependencies(): MidtransWebhookDependencies {
           p_midtrans_payment_type: paymentType,
         },
       );
+      if (
+        !error &&
+        data === true &&
+        (transactionStatus === "settlement" || transactionStatus === "capture")
+      ) {
+        after(async () => {
+          const { data: orderInfo } = await getAdminClient()
+            .from("orders")
+            .select("order_code, customer_name, customer_email, customer_phone, total")
+            .eq("order_code", orderCode)
+            .maybeSingle();
+          if (orderInfo) {
+            await notifyOrderPaid({
+              orderCode: orderInfo.order_code,
+              customerName: orderInfo.customer_name,
+              customerEmail: orderInfo.customer_email,
+              customerPhone: orderInfo.customer_phone,
+              total: Number(orderInfo.total ?? 0),
+              paymentType: paymentType ?? "midtrans",
+            });
+          }
+        });
+      }
       return {
         data: typeof data === "boolean" ? data : null,
         errorCode: error?.code ?? null,

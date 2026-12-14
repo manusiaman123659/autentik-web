@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { contactOrCustomSchema } from "@/lib/validations/contactSchema";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { LimitedJsonBodyError, readJsonBodyWithLimit } from "@/lib/limited-json-body";
 import { checkPublicRateLimit, isHoneypotTriggered } from "@/lib/anti-spam";
+import { notifyContactSubmitted } from "@/lib/email/notifications";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WINDOW_TEN_MINUTES_MS = 10 * 60_000;
@@ -88,6 +89,18 @@ export async function POST(request: NextRequest) {
     }
 
     const isCustom = category === "custom_request";
+
+    after(async () => {
+      await notifyContactSubmitted({
+        fullName,
+        email,
+        company,
+        industry,
+        category,
+        productName,
+        message,
+      });
+    });
 
     return NextResponse.json(
       {

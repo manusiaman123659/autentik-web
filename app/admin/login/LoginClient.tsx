@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Lock, Mail, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Lock, Mail, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { loginSchema, type LoginFormData } from "@/lib/validations/loginSchema";
 import { createClient } from "@/utils/supabase/client";
 
@@ -23,7 +23,11 @@ function translateAuthError(error: { code?: string; message?: string }): string 
     : "Terjadi kesalahan. Silakan coba lagi.";
 }
 
-export default function LoginClient() {
+export default function LoginClient({
+  resetSuccess = false,
+}: {
+  resetSuccess?: boolean;
+}) {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +88,16 @@ export default function LoginClient() {
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="px-8 pb-8 space-y-5">
+            {resetSuccess && (
+              <div
+                role="status"
+                className="px-4 py-3 rounded-xl text-sm text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-start gap-2.5"
+              >
+                <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.</span>
+              </div>
+            )}
+
             {errorMsg && (
               <div
                 role="alert"
@@ -124,12 +138,20 @@ export default function LoginClient() {
             </div>
 
             <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300"
-              >
-                Kata Sandi
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Kata Sandi
+                </label>
+                <Link
+                  href="/admin/forgot-password"
+                  className="text-xs font-medium text-[#0EA5A0] hover:underline"
+                >
+                  Lupa kata sandi?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock
                   size={16}

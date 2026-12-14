@@ -1,11 +1,13 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import type { ZodError } from "zod";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { checkoutOrderSchema } from "@/lib/validations/storeSchema";
 import { createMidtransTransaction } from "@/lib/midtrans";
+import { notifyOrderCreated } from "@/lib/email/notifications";
 import {
   classifyMidtransCreateFailure,
   getClaimId,
@@ -533,6 +535,19 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
     );
 
     if (initialization.outcome === "ready") {
+      after(async () => {
+        await notifyOrderCreated({
+          orderCode,
+          customerName: orderRow.customer_name,
+          customerEmail: orderRow.customer_email,
+          customerPhone: orderRow.customer_phone,
+          subtotal: orderDetails.subtotal,
+          shippingCost: orderDetails.shippingCost,
+          total: initialization.amount,
+          paymentUrl: initialization.redirectUrl,
+        });
+      });
+
       return {
         success: true,
         message: "Pesanan berhasil dibuat.",

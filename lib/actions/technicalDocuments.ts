@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireOperationalStaff as getAdminUser } from "@/lib/admin";
@@ -10,6 +11,7 @@ import { docDownloadLeadSchema, type DocDownloadLeadFormData } from "@/lib/valid
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isPublicTechnicalDocumentProduct } from "@/lib/public-technical-document";
 import { removeBeforeWrite, removeStorageObjectAndVerify, resolveTechnicalDocumentMediaUrl, storageErrorDiagnostic } from "@/lib/technical-document-media";
+import { notifyDocLeadSubmitted } from "@/lib/email/notifications";
 import type { ActionResult } from "./products";
 
 function logNewFileVerification(
@@ -73,7 +75,7 @@ export async function submitDocLeadAndGetUrl(
     const admin = createAdminClient();
     const { data: doc, error: docError } = await admin
       .from("technical_documents")
-      .select("id, product_id, requires_lead, file_url, storage_path")
+      .select("id, product_id, title, requires_lead, file_url, storage_path")
       .eq("id", parsed.data.documentId)
       .maybeSingle();
 
@@ -82,7 +84,7 @@ export async function submitDocLeadAndGetUrl(
 
     const { data: product, error: productError } = await admin
       .from("products")
-      .select("product_type, status, is_active, deleted_at")
+      .select("name, product_type, status, is_active, deleted_at")
       .eq("id", doc.product_id)
       .maybeSingle();
     if (productError || !product || !isPublicTechnicalDocumentProduct(product)) return unavailable;
@@ -118,6 +120,17 @@ export async function submitDocLeadAndGetUrl(
       });
       return unavailable;
     }
+
+    after(async () => {
+      await notifyDocLeadSubmitted({
+        documentTitle: doc.title || "Dokumen Teknis",
+        productName: product.name || null,
+        fullName: parsed.data.fullName,
+        workEmail: parsed.data.workEmail,
+        companyName: parsed.data.companyName,
+        phoneNumber: parsed.data.phoneNumber,
+      });
+    });
 
     return {
       success: true,

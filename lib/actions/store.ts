@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import type { ZodError } from "zod";
 import { requireOperationalStaff as getAdminUser, requireSuperAdmin, requireAdmin } from "@/lib/admin";
+import { after } from "next/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { notifyOrderCancelled, notifyOrderShipped } from "@/lib/email/notifications";
 import { createClient } from "@/utils/supabase/server";
 import {
   manualOrderRefundSchema,
@@ -68,6 +71,22 @@ export async function updateOrderStatus(id: string, input: unknown): Promise<Act
 
     await recordAudit("order.status_changed", "order", id, audit);
     await recordAudit("order.stock_restored", "order", id, { order_id: id, restored: true });
+    after(async () => {
+      const { data: orderInfo } = await createAdminClient()
+        .from("orders")
+        .select("order_code, customer_name, customer_email, total")
+        .eq("id", id)
+        .maybeSingle();
+      if (orderInfo?.customer_email) {
+        await notifyOrderCancelled({
+          orderCode: orderInfo.order_code,
+          customerName: orderInfo.customer_name,
+          customerEmail: orderInfo.customer_email,
+          total: Number(orderInfo.total ?? 0),
+          cancelReason: data.cancelReason || null,
+        });
+      }
+    });
     revalidateOrderPaths(id);
     return { success: true, message: "Pesanan dibatalkan dan stok berhasil dikembalikan." };
   }
@@ -94,6 +113,26 @@ export async function updateOrderStatus(id: string, input: unknown): Promise<Act
       success: false,
       message: "Pesanan tidak ditemukan. Muat ulang halaman sebelum mencoba kembali.",
     };
+  }
+
+  if (data.status === "shipped") {
+    after(async () => {
+      const { data: orderInfo } = await createAdminClient()
+        .from("orders")
+        .select("order_code, customer_name, customer_email, total")
+        .eq("id", id)
+        .maybeSingle();
+      if (orderInfo?.customer_email) {
+        await notifyOrderShipped({
+          orderCode: orderInfo.order_code,
+          customerName: orderInfo.customer_name,
+          customerEmail: orderInfo.customer_email,
+          total: Number(orderInfo.total ?? 0),
+          trackingCourier: data.trackingCourier || null,
+          trackingNumber: data.trackingNumber || null,
+        });
+      }
+    });
   }
 
   revalidateOrderPaths(id);

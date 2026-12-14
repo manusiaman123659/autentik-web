@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 import { createClient } from "@/utils/supabase/server";
@@ -7,6 +7,7 @@ import { rfqSchema } from "@/lib/validations/rfqSchema";
 import { parseWhatsAppContacts, resolveWhatsAppContact } from "@/lib/communication";
 import { LimitedJsonBodyError, readJsonBodyWithLimit } from "@/lib/limited-json-body";
 import { checkPublicRateLimit, isHoneypotTriggered } from "@/lib/anti-spam";
+import { notifyRfqSubmitted } from "@/lib/email/notifications";
 
 export const runtime = "nodejs";
 
@@ -214,6 +215,22 @@ export async function POST(request: NextRequest) {
         .join("\n");
       waUrl = `https://wa.me/${mikaContact.number}?text=${encodeURIComponent(msg)}`;
     }
+
+    // ── Non-blocking email notification (Admin with replyTo + PIC confirmation) ──
+    const confirmedRfqCode = rfqCode;
+    after(async () => {
+      await notifyRfqSubmitted({
+        rfqCode: confirmedRfqCode,
+        productName: parsed.data.productName || null,
+        companyName: parsed.data.companyName,
+        picName: parsed.data.picName,
+        email: parsed.data.email,
+        phoneNumber: parsed.data.phoneNumber,
+        estimatedQuantity: parsed.data.estimatedQuantity,
+        targetDate: parsed.data.targetDate || null,
+        notes: parsed.data.notes || null,
+      });
+    });
 
     // ── Response + set cookie ──
     const response = NextResponse.json({
