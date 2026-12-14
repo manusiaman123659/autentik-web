@@ -8,10 +8,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string | string[] }>;
+}) {
   const admin = await getAdminUser();
   if (admin) redirect("/admin");
 
   const query = await searchParams;
-  return <LoginClient passwordReset={query.reset === "success"} />;
+  const resetSuccess = query.reset === "success";
+
+  return <LoginClient resetSuccess={resetSuccess} />;
 }

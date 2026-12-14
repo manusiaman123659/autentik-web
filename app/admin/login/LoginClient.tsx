@@ -5,9 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Lock, Mail, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Lock, Mail, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { loginSchema, type LoginFormData } from "@/lib/validations/loginSchema";
-import { signInAdmin } from "@/utils/supabase/client";
+import { createClient } from "@/utils/supabase/client";
 
 function translateAuthError(error: { code?: string; message?: string }): string {
   if (error.code === "invalid_credentials")
@@ -23,12 +23,16 @@ function translateAuthError(error: { code?: string; message?: string }): string 
     : "Terjadi kesalahan. Silakan coba lagi.";
 }
 
-export default function LoginClient({ passwordReset = false }: { passwordReset?: boolean }) {
+export default function LoginClient({
+  resetSuccess = false,
+}: {
+  resetSuccess?: boolean;
+}) {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [remember, setRemember] = useState(false);
   const router = useRouter();
+  const supabase = createClient();
 
   const {
     register,
@@ -42,9 +46,12 @@ export default function LoginClient({ passwordReset = false }: { passwordReset?:
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const { data: auth, error } = await signInAdmin(data.email, data.password, remember);
-      if (error || !auth.session) {
-        setErrorMsg(error ? translateAuthError(error) : "Sesi belum dapat dibuat. Silakan coba kembali.");
+      const { error } = await supabase.auth.signInWithPassword({
+        email: data.email,
+        password: data.password,
+      });
+      if (error) {
+        setErrorMsg(translateAuthError(error));
         return;
       }
       router.push("/admin");
@@ -81,7 +88,16 @@ export default function LoginClient({ passwordReset = false }: { passwordReset?:
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="px-8 pb-8 space-y-5">
-            {passwordReset && <p role="status" className="rounded-xl border border-[#0EA5A0]/40 p-3 text-sm text-[#0EA5A0]">Kata sandi berhasil diperbarui. Silakan masuk kembali.</p>}
+            {resetSuccess && (
+              <div
+                role="status"
+                className="px-4 py-3 rounded-xl text-sm text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-start gap-2.5"
+              >
+                <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.</span>
+              </div>
+            )}
+
             {errorMsg && (
               <div
                 role="alert"
@@ -122,12 +138,20 @@ export default function LoginClient({ passwordReset = false }: { passwordReset?:
             </div>
 
             <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300"
-              >
-                Kata Sandi
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Kata Sandi
+                </label>
+                <Link
+                  href="/admin/forgot-password"
+                  className="text-xs font-medium text-[#0EA5A0] hover:underline"
+                >
+                  Lupa kata sandi?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock
                   size={16}
@@ -158,15 +182,6 @@ export default function LoginClient({ passwordReset = false }: { passwordReset?:
                 <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>
               )}
             </div>
-
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={submitting} className="size-4 accent-[#0EA5A0]" />
-                Ingat saya
-              </label>
-              <Link href="/admin/forgot-password" className="font-semibold text-[#0EA5A0] hover:underline">Lupa password?</Link>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Ingat saya menyimpan sesi selama 30 hari bergulir. Browser tertentu dapat memulihkan sesi meskipun opsi ini tidak dipilih.</p>
 
             <button
               type="submit"
