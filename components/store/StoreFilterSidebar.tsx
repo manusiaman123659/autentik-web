@@ -7,7 +7,6 @@ import type { ProductRow } from "@/lib/admin-data";
 
 export interface FilterState {
   query: string;
-  brands: string[];
   categories: string[];
   stockStatus: string;
   priceMin: string;
@@ -15,8 +14,7 @@ export interface FilterState {
 }
 
 interface StoreFilterSidebarProps {
-  products: Pick<ProductRow, "brand" | "category">[];
-  brands?: { name: string; count: string }[];
+  products: Pick<ProductRow, "category">[];
   categories?: { name: string; count: string }[];
   filters: FilterState;
   onFilterChange: (patch: Partial<FilterState>) => void;
@@ -28,7 +26,6 @@ interface StoreFilterSidebarProps {
 
 export default function StoreFilterSidebar({
   products,
-  brands,
   categories,
   filters,
   onFilterChange,
@@ -61,17 +58,6 @@ export default function StoreFilterSidebar({
     desktop.addEventListener("change", closeOnDesktop);
     return () => { desktop.removeEventListener("change", closeOnDesktop); document.removeEventListener("keydown", keydown); document.body.style.overflow = overflow; previous?.focus(); };
   }, [mobileOpen]);
-  const allBrands = useMemo(() => {
-    if (brands) return brands;
-    const counts: Record<string, number> = {};
-    products.forEach((p) => {
-      if (p.brand) counts[p.brand] = (counts[p.brand] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([name, count]) => ({ name, count }));
-  }, [products, brands]);
-
   const allCategories = useMemo(() => {
     if (categories) return categories;
     const counts: Record<string, number> = {};
@@ -83,10 +69,10 @@ export default function StoreFilterSidebar({
       .map(([name, count]) => ({ name, count }));
   }, [products, categories]);
 
-  function toggleArrayFilter(key: "brands" | "categories", value: string) {
-    const current = filters[key];
+  function toggleCategory(value: string) {
+    const current = filters.categories;
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
-    onFilterChange({ [key]: next });
+    onFilterChange({ categories: next });
   }
 
   const sidebarContent = (
@@ -117,28 +103,7 @@ export default function StoreFilterSidebar({
               <input
                 type="checkbox"
                 checked={filters.categories.includes(name)}
-                onChange={() => toggleArrayFilter("categories", name)}
-                className="mt-1 h-4 w-4 shrink-0 accent-teal-700"
-              />
-              <span className="text-sm flex-1 min-w-0 break-words group-hover:text-[#0EA5A0] transition-colors" style={{ color: "var(--text-primary)" }}>
-                {name}
-              </span>
-              <span className="text-xs tabular-nums text-body pt-0.5">{count}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      {/* Brand */}
-      <fieldset>
-        <legend className="text-sm font-semibold text-heading mb-2">{t("brand")}</legend>
-        <div className="max-h-60 overflow-y-auto scrollbar-thin pr-1">
-          {allBrands.map(({ name, count }) => (
-            <label key={name} className="min-h-11 flex items-start gap-3 cursor-pointer group py-2.5">
-              <input
-                type="checkbox"
-                checked={filters.brands.includes(name)}
-                onChange={() => toggleArrayFilter("brands", name)}
+                onChange={() => toggleCategory(name)}
                 className="mt-1 h-4 w-4 shrink-0 accent-teal-700"
               />
               <span className="text-sm flex-1 min-w-0 break-words group-hover:text-[#0EA5A0] transition-colors" style={{ color: "var(--text-primary)" }}>
