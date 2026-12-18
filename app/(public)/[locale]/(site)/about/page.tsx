@@ -107,12 +107,13 @@ export default async function AboutPage() {
   const t = await getTranslations({ locale, namespace: "company" });
   const common = await getTranslations({ locale, namespace: "common" });
   const messages = await loadMessages(locale);
-  const [comproManifest, groups, partners, teamMembers] = await Promise.all([
+  const [comproManifest, groups, allPartners, teamMembers] = await Promise.all([
     getComproManifest(),
     listPublicGroups(),
     listPublicPartners(),
     listPublicTeamMembers(),
   ]);
+  const partners = allPartners.filter((partner) => partner.category === "education");
   return (
     <>
       {/* ─── Section 1: Hero & Sekilas Perusahaan ─── */}

@@ -856,6 +856,7 @@ export interface PartnerRow {
   id: string;
   name: string;
   short_name: string | null;
+  category?: string | null;
   logo_url: string | null;
   url: string | null;
   is_visible: boolean;
@@ -887,6 +888,36 @@ export async function getPartner(id: string): Promise<PartnerRow | null> {
     .maybeSingle();
   if (error || !data) return null;
   return data as PartnerRow;
+}
+
+export interface CompanyCertificateRow {
+  id: string;
+  category: string;
+  title: string;
+  certificate_number: string;
+  badge: string;
+  file_url: string;
+  brand_slug: string | null;
+  sort_order: number;
+  is_visible: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listCompanyCertificates(): Promise<CompanyCertificateRow[]> {
+  await requireCapability("content");
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("company_certificates")
+    .select("*")
+    .order("category", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("title", { ascending: true });
+  if (error) {
+    console.error("[admin-data] company_certificates", error);
+    return [];
+  }
+  return (data ?? []) as CompanyCertificateRow[];
 }
 
 export async function listEligibleHeroProducts(): Promise<ProductRow[]> {

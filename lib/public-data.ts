@@ -4,6 +4,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { parseBankAccount, type BankAccount } from "@/lib/bank-account";
 import { groups as staticGroups } from "@/lib/data/groups";
 import { partners as staticPartners } from "@/lib/data/partners";
+import {
+  CERTIFICATE_DOCUMENTS,
+  type CertificateCategoryKey,
+  type CertificateDocument,
+} from "@/lib/data/certificates";
 import { teamMembers as staticTeamMembers } from "@/lib/data/team";
 import type { GroupCompany, Partner, TeamMember } from "@/types";
 import type { DistributionEntity, DistributionType } from "@/types";
@@ -127,15 +132,18 @@ interface PartnerRow {
   id: string;
   name: string;
   short_name: string | null;
+  category: string | null;
   logo_url: string | null;
   url: string | null;
 }
+
+const VALID_PARTNER_CATEGORIES = new Set(["education", "industry", "government", "healthcare"]);
 
 export async function listPublicPartners(): Promise<Partner[]> {
   const supabase = await getSupabase();
   const { data, error } = await supabase
     .from("partners")
-    .select("id, name, short_name, logo_url, url")
+    .select("id, name, short_name, category, logo_url, url")
     .eq("is_visible", true)
     .order("sort_order", { ascending: true });
   if (error) {
@@ -147,9 +155,81 @@ export async function listPublicPartners(): Promise<Partner[]> {
     id: r.id,
     name: r.name,
     shortName: r.short_name ?? r.name,
+    category: (r.category && VALID_PARTNER_CATEGORIES.has(r.category)
+      ? r.category
+      : "industry") as Partner["category"],
     logoUrl: r.logo_url ?? undefined,
     url: r.url ?? undefined,
   }));
+}
+
+export interface PublicCertificateItem extends CertificateDocument {
+  category: CertificateCategoryKey;
+  brandSlug?: string | null;
+}
+
+interface CompanyCertificateDbRow {
+  id: string;
+  category: string;
+  title: string;
+  certificate_number: string | null;
+  badge: string | null;
+  file_url: string;
+  brand_slug: string | null;
+}
+
+const VALID_CERT_CATEGORIES = new Set<CertificateCategoryKey>([
+  "trademark",
+  "tkdn",
+  "postel",
+  "iso9001",
+]);
+
+function getStaticFallbackCertificates(): PublicCertificateItem[] {
+  const out: PublicCertificateItem[] = [];
+  (Object.keys(CERTIFICATE_DOCUMENTS) as CertificateCategoryKey[]).forEach((cat) => {
+    for (const doc of CERTIFICATE_DOCUMENTS[cat]) {
+      const guessedBrand =
+        cat === "trademark" ? doc.id.replace(/^merek-/, "") : null;
+      out.push({
+        ...doc,
+        category: cat,
+        brandSlug: guessedBrand,
+      });
+    }
+  });
+  return out;
+}
+
+export async function listPublicCertificates(): Promise<PublicCertificateItem[]> {
+  try {
+    const supabase = await getSupabase();
+    const { data, error } = await supabase
+      .from("company_certificates")
+      .select("id, category, title, certificate_number, badge, file_url, brand_slug")
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: true })
+      .order("title", { ascending: true });
+    if (error) {
+      logError("listPublicCertificates", error);
+      return getStaticFallbackCertificates();
+    }
+    if (!data || data.length === 0) return [];
+    return (data as unknown as CompanyCertificateDbRow[])
+      .filter((r) => VALID_CERT_CATEGORIES.has(r.category as CertificateCategoryKey))
+      .map((r) => ({
+        id: r.id,
+        category: r.category as CertificateCategoryKey,
+        title: r.title,
+        subtitle: r.certificate_number ?? "",
+        badge: r.badge || undefined,
+        pdfUrl: r.file_url,
+        brandSlug: r.brand_slug,
+      }));
+  } catch (error) {
+    logError("listPublicCertificates", error);
+    return getStaticFallbackCertificates();
+  }
 }
 
 interface DistributionRow {

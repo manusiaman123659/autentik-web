@@ -11,6 +11,7 @@ import {
   teamMemberSchema,
   groupCompanySchema,
   partnerSchema,
+  companyCertificateSchema,
 } from "@/lib/validations/relasiSchema";
 import {
   distributionEntityIdSchema,
@@ -54,7 +55,7 @@ function revalidateRelasiRoutes() {
 }
 
 async function persistRow(
-  table: "team_members" | "group_companies" | "partners",
+  table: "team_members" | "group_companies" | "partners" | "company_certificates",
   id: string,
   record: Record<string, unknown>,
   entity: string,
@@ -189,6 +190,7 @@ export async function savePartner(input: unknown): Promise<ActionResult> {
       id,
       name: d.name,
       short_name: d.shortName,
+      category: d.category,
       logo_url: d.logoUrl,
       url: d.url || null,
       is_visible: d.isVisible,
@@ -197,12 +199,12 @@ export async function savePartner(input: unknown): Promise<ActionResult> {
     "partner",
     "Partner",
     isUpdate,
-    { name: d.name, shortName: d.shortName }
+    { name: d.name, shortName: d.shortName, category: d.category }
   );
 }
 
 async function deleteRow(
-  table: "team_members" | "group_companies" | "partners",
+  table: "team_members" | "group_companies" | "partners" | "company_certificates",
   id: string,
   entity: string,
   entityLabel: string
@@ -238,8 +240,52 @@ export async function deletePartner(id: string): Promise<ActionResult> {
   return deleteRow("partners", id, "partner", "Partner");
 }
 
+export async function saveCompanyCertificate(input: unknown): Promise<ActionResult> {
+  const admin = await getAdminUser();
+  if (!admin) return { success: false, message: "Anda tidak memiliki akses." };
+
+  const parsed = companyCertificateSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Periksa kembali isian form.",
+      errors: toErrors(parsed.error),
+    };
+  }
+  const d = parsed.data;
+  const isUpdate = Boolean(d.id && d.id.trim());
+  const id = isUpdate
+    ? d.id!.trim()
+    : slugify(`${d.category}-${d.title}`) || `cert-${Date.now()}`;
+
+  return persistRow(
+    "company_certificates",
+    id,
+    {
+      id,
+      category: d.category,
+      title: d.title,
+      certificate_number: d.certificateNumber,
+      badge: d.badge,
+      file_url: d.fileUrl,
+      brand_slug: d.brandSlug || null,
+      is_visible: d.isVisible,
+      sort_order: d.sortOrder,
+      updated_at: new Date().toISOString(),
+    },
+    "company_certificate",
+    "Sertifikat",
+    isUpdate,
+    { title: d.title, category: d.category, brandSlug: d.brandSlug || null }
+  );
+}
+
+export async function deleteCompanyCertificate(id: string): Promise<ActionResult> {
+  return deleteRow("company_certificates", id, "company_certificate", "Sertifikat");
+}
+
 async function toggleVisibility(
-  table: "team_members" | "group_companies" | "partners",
+  table: "team_members" | "group_companies" | "partners" | "company_certificates",
   id: string,
   isVisible: boolean,
   entity: string,
@@ -282,6 +328,19 @@ export async function toggleGroupCompany(id: string, isVisible: boolean): Promis
 
 export async function togglePartner(id: string, isVisible: boolean): Promise<ActionResult> {
   return toggleVisibility("partners", id, isVisible, "partner", "Partner");
+}
+
+export async function toggleCompanyCertificate(
+  id: string,
+  isVisible: boolean
+): Promise<ActionResult> {
+  return toggleVisibility(
+    "company_certificates",
+    id,
+    isVisible,
+    "company_certificate",
+    "Sertifikat"
+  );
 }
 
 export async function saveDistributionEntity(input: unknown): Promise<ActionResult> {

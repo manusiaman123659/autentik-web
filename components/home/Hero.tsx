@@ -1,172 +1,285 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/i18n/navigation";
 import Image from "next/image";
-import { ArrowRight, ClipboardList, Factory, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Factory } from "lucide-react";
 import type { HeroSlideResolved } from "@/lib/public-data";
-import RfqModal from "@/components/product/RfqModal";
+
+const AUTO_SLIDE_MS = 5000;
+
+function getCircularOffset(index: number, current: number, total: number): number {
+  let diff = index - current;
+  const half = Math.floor(total / 2);
+  if (diff > half) diff -= total;
+  if (diff < -half) diff += total;
+  return diff;
+}
 
 export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
   const t = useTranslations("home.hero");
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [rfqOpen, setRfqOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const total = slides.length;
+  const goPrev = useCallback(() => {
+    if (total <= 1) return;
+    setCurrentSlide((prev) => (prev - 1 + total) % total);
+  }, [total]);
+
+  const goNext = useCallback(() => {
+    if (total <= 1) return;
+    setCurrentSlide((prev) => (prev + 1) % total);
+  }, [total]);
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (total <= 1 || paused) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 5000);
+      setCurrentSlide((prev) => (prev + 1) % total);
+    }, AUTO_SLIDE_MS);
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [total, paused]);
 
-  if (slides.length === 0) return null;
+  if (total === 0) return null;
+
+  const activeSlide = slides[currentSlide] ?? slides[0];
 
   return (
-    <section className="relative overflow-hidden bg-page-alt text-heading dark:bg-black min-h-[680px] lg:min-h-[820px] flex items-center pt-24 pb-16">
-      {/* Background Slides with smooth fade */}
-      {slides.map((slide, index) => (
+    <section
+      aria-label={t("portfolioLabel")}
+      className="relative overflow-hidden border-b border-base pt-20 pb-8 sm:pt-24 sm:pb-10"
+      style={{
+        background: "linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%)",
+      }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      <h1 className="sr-only">PT Autentik Karya Analitika — {activeSlide.productName}</h1>
+
+      {/* Subtle brand-accent glow behind active card */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto h-80 w-[520px] rounded-full opacity-15 blur-3xl transition-colors duration-700"
+        style={{
+          background: `radial-gradient(circle, ${activeSlide.accentColor || "#0EA5A0"}, transparent 70%)`,
+        }}
+      />
+
+      <div className="container-custom relative z-10">
+        {/* Stacked Coverflow Stage (Portrait Cards + Smooth 3D Motion) */}
         <div
-          key={slide.key}
-          className={`absolute inset-0 z-0 transition-opacity duration-1000 ease-in-out ${
-            index === currentSlide
-              ? "opacity-100 scale-100"
-              : "opacity-0 scale-105 pointer-events-none"
-          }`}
+          className="relative mx-auto flex h-[430px] sm:h-[480px] lg:h-[500px] max-w-5xl items-center justify-center"
+          style={{ perspective: "1200px" }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") goPrev();
+            if (e.key === "ArrowRight") goNext();
+          }}
         >
-          {/* Dynamic Background Gradient from accentColor */}
-          <div
-            className="w-full h-full"
-            style={{
-              background: `linear-gradient(135deg, ${slide.accentColor}22, var(--public-hero-end))`,
-            }}
-          />
-          {/* Radial Light Glow */}
-          <div
-            className="absolute top-1/4 right-1/4 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl pointer-events-none"
-            style={{
-              background: `radial-gradient(circle, ${slide.accentColor}, transparent)`,
-            }}
-          />
-          <div
-            className="absolute inset-0 opacity-5 pointer-events-none"
-            style={{
-              backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
-              backgroundSize: "40px 40px",
-            }}
-          />
-        </div>
-      ))}
-
-      {/* Main Content Layout */}
-      <div className="relative z-20 max-w-7xl mx-auto px-6 lg:px-12 w-full">
-        {slides.map((slide, index) => {
-          if (index !== currentSlide) return null;
-          return (
-            <div
-              key={slide.key}
-              className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center animate-in fade-in slide-in-from-bottom-8 duration-700"
+          {/* Left Arrow */}
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label={t("previous")}
+              className="absolute left-0 sm:left-2 z-40 flex h-11 w-11 items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-all duration-300 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
             >
-              {/* Left Column: Text Content */}
-              <div className="lg:col-span-7">
-                {/* Badge */}
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase bg-white/70 dark:bg-white/10 text-heading border border-base dark:border-white/20 backdrop-blur-md mb-6 shadow-sm">
-                  <Sparkles size={14} style={{ color: slide.accentColor }} />
-                  <span>{slide.badge}</span>
-                </div>
+              <ChevronLeft size={20} />
+            </button>
+          )}
 
-                {/* Title */}
-                <h1 className="text-4xl sm:text-6xl lg:text-[76px] font-extrabold tracking-tight leading-[1.05] mb-6 [overflow-wrap:anywhere]">
-                  {slide.productName}
-                </h1>
+          {/* Stacked Portrait Cards */}
+          {slides.map((slide, index) => {
+            const offset = getCircularOffset(index, currentSlide, total);
+            const absOffset = Math.abs(offset);
+            const isVisible = absOffset <= 2;
+            const isCenter = offset === 0;
+            const targetHref = slide.ctaLink || "/products";
+            const buttonLabel = slide.ctaLabel || t("viewProduct");
 
-                {/* Subtitle */}
-                <p className="text-base sm:text-lg text-body dark:text-slate-300 mb-10 leading-relaxed font-light max-w-xl">
-                  {slide.subtitle}
-                </p>
+            const translateX =
+              offset === 0
+                ? "0%"
+                : offset === -1
+                  ? "-58%"
+                  : offset === 1
+                    ? "58%"
+                    : offset < -1
+                      ? "-106%"
+                      : "106%";
+            const rotateY =
+              offset === 0 ? "0deg" : offset < 0 ? "12deg" : "-12deg";
+            const scale = isCenter ? 1 : absOffset === 1 ? 0.86 : 0.74;
+            const zIndex = isCenter ? 30 : absOffset === 1 ? 20 : 10;
+            const opacity = !isVisible ? 0 : isCenter ? 1 : absOffset === 1 ? 0.88 : 0.6;
 
-                {/* CTA Buttons */}
-                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
-                  {slide.ctaLink && (
-                    <Link
-                      href={slide.ctaLink}
-                      className="inline-flex items-center justify-center bg-navy-900 text-white hover:bg-navy-800 dark:bg-white dark:text-navy-900 dark:hover:bg-slate-100 min-h-13 py-3 px-8 text-base rounded-full font-bold shadow-xl transition-all transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
-                    >
-                      {slide.ctaLabel}
-                      <ArrowRight className="w-5 h-5 ml-2" />
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setRfqOpen(true)}
-                    className="inline-flex min-h-13 py-3 items-center justify-center gap-2 rounded-full border border-base dark:border-white/40 px-8 text-base font-bold text-heading transition-all hover:bg-white/50 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
+            return (
+              <div
+                key={slide.key}
+                onClick={() => {
+                  if (!isCenter) setCurrentSlide(index);
+                }}
+                style={{
+                  transform: `translateX(${translateX}) scale(${scale}) rotateY(${rotateY})`,
+                  zIndex,
+                  opacity,
+                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+                className={`absolute w-[250px] sm:w-[280px] lg:w-[300px] h-[380px] sm:h-[420px] lg:h-[440px] transition-all duration-700 ${!isVisible ? "pointer-events-none" : isCenter ? "" : "cursor-pointer"
+                  } ${absOffset === 2 ? "hidden md:block" : ""}`}
+              >
+                <div
+                  className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border transition-shadow duration-300 ${
+                    isCenter
+                      ? "border-[#0EA5A0] dark:border-teal-500/40 shadow-2xl dark:shadow-black/50"
+                      : "border-slate-200 dark:border-white/10 shadow-xl dark:shadow-black/40"
+                  }`}
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                  }}
+                >
+                  {/* Dominant Portrait Product Visual (~73% height) */}
+                  <div
+                    className="relative w-full flex-1 overflow-hidden bg-white dark:bg-slate-800"
+                    style={{ minHeight: "265px" }}
                   >
-                    <ClipboardList size={18} />
-                     {t("quotation")}
-                  </button>
-                </div>
-              </div>
-
-              {/* Right Column: Product Image Showcase */}
-              <div className="lg:col-span-5 flex justify-center">
-                <div className="relative w-full max-w-md bg-white/70 dark:bg-white/5 border border-base dark:border-white/15 rounded-3xl p-6 backdrop-blur-xl shadow-2xl group dark:hover:border-white/30 transition-all duration-300">
-                  <div className="relative w-full h-[320px] sm:h-[360px] rounded-2xl overflow-hidden bg-white/90 flex items-center justify-center p-4">
+                    {/* Subtle radial spotlight in Dark Mode so dark devices stand out cleanly */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 hidden dark:block"
+                      style={{
+                        background:
+                          "radial-gradient(circle at 50% 46%, rgba(255,255,255,0.15) 0%, rgba(14,165,160,0.07) 48%, transparent 78%)",
+                      }}
+                    />
                     {slide.productImage ? (
                       <Image
                         src={slide.productImage}
                         alt={slide.productName}
                         fill
-                         sizes="(max-width: 480px) calc(100vw - 96px), 400px"
-                        className="object-contain p-4 group-hover:scale-105 transition-transform duration-500"
-                        loading="eager"
+                        sizes="(max-width: 640px) 250px, 300px"
+                        className={`relative z-10 object-contain p-5 transition-transform duration-700 ${
+                          isCenter ? "scale-100" : "scale-95"
+                        }`}
+                        loading={isCenter ? "eager" : "lazy"}
                       />
                     ) : (
-                      <div className="absolute inset-0 flex items-center justify-center text-[#0EA5A0]">
-                        <Factory size={88} strokeWidth={1.25} aria-hidden="true" />
+                      <div className="relative z-10 flex h-full w-full items-center justify-center">
+                        <Factory size={72} strokeWidth={1.25} className="text-[#0EA5A0]" aria-hidden="true" />
                       </div>
+                    )}
+                    {!isCenter && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 z-20 bg-[#0B1F3A]/20 dark:bg-[#050D1A]/45 transition-opacity duration-500"
+                      />
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="text-xs font-bold uppercase tracking-wider text-body">
-                        {t(slide.isCompanyFallback ? "companyLabel" : "portfolioLabel")}
-                      </span>
-                      <h4 className="text-lg font-bold text-heading leading-tight break-words">
-                        {slide.productName}
-                      </h4>
-                    </div>
-                    <div className="w-9 h-9 shrink-0 rounded-full bg-[#0EA5A0]/20 border border-[#0EA5A0]/40 flex items-center justify-center text-teal-600 dark:text-teal-300">
-                      <Factory size={20} />
+                  {/* Compact Footer (~27% height): Product Name + CTA */}
+                  <div
+                    className="shrink-0 px-4 py-4 text-center"
+                    style={{
+                      background: "linear-gradient(180deg, #0B1F3A 0%, #0E2A4D 100%)",
+                    }}
+                  >
+                    <h2 className="text-base sm:text-lg font-bold text-white leading-snug line-clamp-1">
+                      {slide.productName}
+                    </h2>
+                    <div className="mt-2.5 flex justify-center">
+                      <Link
+                        href={targetHref}
+                        tabIndex={isCenter ? 0 : -1}
+                        onClick={(e) => {
+                          if (!isCenter) {
+                            e.preventDefault();
+                            setCurrentSlide(index);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-all duration-300 hover:opacity-90 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14B8A6]"
+                        style={{ backgroundColor: "#0EA5A0" }}
+                      >
+                        {buttonLabel}
+                      </Link>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+
+          {/* Right Arrow */}
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label={t("next")}
+              className="absolute right-0 sm:right-2 z-40 flex h-11 w-11 items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-all duration-300 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <ChevronRight size={20} />
+            </button>
+          )}
+        </div>
+
+        {/* Slide Indicators with 5s Auto-Slide Progress Bar */}
+        {total > 1 && (
+          <div className="mt-3 flex justify-center gap-2">
+            {slides.map((slide, index) => {
+              const isActive = index === currentSlide;
+              return (
+                <button
+                  key={slide.key}
+                  type="button"
+                  onClick={() => setCurrentSlide(index)}
+                  className="relative h-2 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700 transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                  style={{
+                    width: isActive ? "36px" : "8px",
+                  }}
+                  aria-label={t("slide", { number: index + 1 })}
+                  aria-current={isActive ? "true" : undefined}
+                >
+                  {isActive && (
+                    <span
+                      key={`${currentSlide}-${paused ? "paused" : "run"}`}
+                      className="block h-full rounded-full"
+                      style={{
+                        backgroundColor: "#0EA5A0",
+                        width: paused ? "100%" : undefined,
+                        animation: paused
+                          ? "none"
+                          : `hero-slide-progress ${AUTO_SLIDE_MS}ms linear forwards`,
+                      }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Slide Indicators / Dots */}
-      {slides.length > 1 && (
-        <div className="absolute bottom-8 left-0 right-0 z-30 flex justify-center space-x-3">
-          {slides.map((slide, index) => (
-            <button
-              key={slide.key}
-              onClick={() => setCurrentSlide(index)}
-              className={`transition-all duration-300 rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 ${
-                index === currentSlide
-                  ? "w-8 h-2 bg-navy-900 dark:bg-white"
-                  : "w-2.5 h-2.5 bg-slate-400 hover:bg-slate-600 dark:bg-white/40 dark:hover:bg-white/70"
-              }`}
-              aria-label={t("slide", { number: index + 1 })}
-              aria-current={index === currentSlide ? "true" : undefined}
-            />
-          ))}
-        </div>
-      )}
-      <RfqModal isOpen={rfqOpen} onClose={() => setRfqOpen(false)} />
+      <style jsx>{`
+        @keyframes hero-slide-progress {
+          from {
+            width: 0%;
+          }
+          to {
+            width: 100%;
+          }
+        }
+      `}</style>
     </section>
   );
 }

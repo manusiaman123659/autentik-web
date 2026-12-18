@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Handshake, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { Handshake, Loader2, Plus, Save, Search, Trash2, X } from "lucide-react";
 import type { PartnerRow } from "@/lib/admin-data";
 import {
   TableShell,
@@ -17,6 +17,11 @@ import {
   deletePartner,
   togglePartner,
 } from "@/lib/actions/relasi";
+import {
+  partnerCategories,
+  PARTNER_CATEGORY_LABELS,
+} from "@/lib/validations/relasiSchema";
+import type { PartnerCategory } from "@/types";
 import { useToast } from "@/components/admin/Toast";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import MediaUploadField from "@/components/admin/MediaUploadField";
@@ -34,6 +39,7 @@ interface FormState {
   id: string;
   name: string;
   shortName: string;
+  category: PartnerCategory;
   logoUrl: string;
   url: string;
   isVisible: boolean;
@@ -44,13 +50,30 @@ const emptyForm: FormState = {
   id: "",
   name: "",
   shortName: "",
+  category: "industry",
   logoUrl: "",
   url: "",
   isVisible: true,
   sortOrder: 0,
 };
 
-const partnerDraft = (row: PartnerRow): FormState => ({ id: row.id, name: row.name, shortName: row.short_name || "", logoUrl: row.logo_url || "", url: row.url || "", isVisible: row.is_visible, sortOrder: row.sort_order });
+function normalizePartnerCategory(value?: string | null): PartnerCategory {
+  if (value && (partnerCategories as readonly string[]).includes(value)) {
+    return value as PartnerCategory;
+  }
+  return "industry";
+}
+
+const partnerDraft = (row: PartnerRow): FormState => ({
+  id: row.id,
+  name: row.name,
+  shortName: row.short_name || "",
+  category: normalizePartnerCategory(row.category),
+  logoUrl: row.logo_url || "",
+  url: row.url || "",
+  isVisible: row.is_visible,
+  sortOrder: row.sort_order,
+});
 
 export default function PartnerTab({ partners }: { partners: PartnerRow[] }) {
   const [page, setPage] = useState(1);
@@ -60,6 +83,8 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
   const router = useRouter();
   const { toast } = useToast();
   const [form, setForm] = useState<FormState | null>(() => identity ? identity.recordId ? partners.find(row => row.id === identity.recordId) ? partnerDraft(partners.find(row => row.id === identity.recordId)!) : { ...emptyForm, id: identity.recordId } : { ...emptyForm } : null);
+  const [categoryFilter, setCategoryFilter] = useState<"all" | PartnerCategory>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -71,12 +96,41 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
   const [formRef, editor] = useEditorialForm({ value: form, busy, uploading, enabled: !!form, focusOnOpen: true, errors,
     recovery: { identity: identity ?? { kind: "partner", recordId: null }, version: draftVersion(partners.find(row => row.id === form?.id)),
       normalizeSource: source => partnerDraft(source.record as unknown as PartnerRow), apply: value => { resetUpload(); setForm(value as FormState | null); setErrors({}); } },
-    ids: { logoUrl: "partner-logo" }, labels: { name: "Nama partner", shortName: "Nama singkat", url: "URL website", sortOrder: "Urutan", logoUrl: "Logo partner" } });
+    ids: { logoUrl: "partner-logo" }, labels: { name: "Nama partner", shortName: "Nama singkat", category: "Kategori partner", url: "URL website", sortOrder: "Urutan", logoUrl: "Logo partner" } });
 
-  const totalPages = Math.max(1, Math.ceil(partners.length / ITEMS_PER_PAGE));
+  const categoryCounts = useMemo(() => {
+    const counts: Record<"all" | PartnerCategory, number> = {
+      all: partners.length,
+      education: 0,
+      industry: 0,
+      government: 0,
+      healthcare: 0,
+    };
+    for (const row of partners) {
+      counts[normalizePartnerCategory(row.category)] += 1;
+    }
+    return counts;
+  }, [partners]);
+
+  const filteredPartners = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return partners.filter((row) => {
+      if (categoryFilter !== "all" && normalizePartnerCategory(row.category) !== categoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.name.toLowerCase().includes(q) ||
+        (row.short_name ?? "").toLowerCase().includes(q) ||
+        row.id.toLowerCase().includes(q)
+      );
+    });
+  }, [partners, categoryFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPartners.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = partners.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = filteredPartners.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const isEdit = Boolean(form?.id);
 
@@ -176,6 +230,7 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
       id: p.id,
       name: p.name,
       shortName: p.short_name || "",
+      category: normalizePartnerCategory(p.category),
       logoUrl: p.logo_url || "",
       url: p.url || "",
       isVisible: p.is_visible,
@@ -189,7 +244,25 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-xs">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari nama partner..."
+            aria-label="Cari nama partner"
+            className={`${inputClass} pl-9`}
+          />
+        </div>
         <button
           type="button"
           onClick={() => editor.leave(openCreate, false, "new-instance")}
@@ -199,6 +272,46 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
           <Plus size={15} />
           Tambah Partner
         </button>
+      </div>
+
+      {/* Filter Kategori Partner */}
+      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter kategori partner">
+        {(
+          [
+            { key: "all", label: "Semua" },
+            ...partnerCategories.map((cat) => ({ key: cat, label: PARTNER_CATEGORY_LABELS[cat] })),
+          ] as { key: "all" | PartnerCategory; label: string }[]
+        ).map((item) => {
+          const isActive = categoryFilter === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                setCategoryFilter(item.key);
+                setPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isActive
+                  ? "border-[#0EA5A0] bg-[#0EA5A0]/10 text-[#0C8C87] dark:text-teal-300"
+                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#0EA5A0]/60"
+              }`}
+            >
+              <span>{item.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                  isActive
+                    ? "bg-[#0EA5A0] text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                }`}
+              >
+                {categoryCounts[item.key]}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {form && (
@@ -242,7 +355,23 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
               />
               {editor.error("shortName")}
             </div>
-            <div className="sm:col-span-2">
+            <div>
+              <label htmlFor={editor.id("category")} className={labelClass}>Kategori Partner *</label>
+              <select
+                {...editor.field("category", true)}
+                className={inputClass}
+                value={form.category}
+                onChange={(e) => setField("category", e.target.value)}
+              >
+                {partnerCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {PARTNER_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+              </select>
+              {editor.error("category")}
+            </div>
+            <div>
               <label htmlFor={editor.id("url")} className={labelClass}>URL Website (opsional)</label>
               <input
                 {...editor.field("url")}
@@ -338,12 +467,29 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
             Tambah Partner
           </button>
         </div>
+      ) : filteredPartners.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-10 text-center">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">
+            Tidak ada partner yang cocok dengan filter atau pencarian saat ini.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setCategoryFilter("all");
+              setSearchQuery("");
+              setPage(1);
+            }}
+            className={buttonClass("secondary")}
+          >
+            Reset Filter
+          </button>
+        </div>
       ) : (
         <TableShell>
           <thead>
             <tr>
               <Th>Partner</Th>
-              <Th>Nama Singkat</Th>
+              <Th>Kategori</Th>
               <Th>Tampil</Th>
               <Th>Urutan</Th>
               <Th className="text-right">Aksi</Th>
@@ -378,8 +524,8 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
                   </div>
                 </Td>
                 <Td>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">
-                    {p.short_name || "—"}
+                  <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {PARTNER_CATEGORY_LABELS[normalizePartnerCategory(p.category)]}
                   </span>
                 </Td>
                 <Td>
@@ -417,7 +563,7 @@ function PartnerTabFields({ partners, identity, page, setPage }: { partners: Par
       )}
 
       <PaginationBar
-        totalItems={partners.length}
+        totalItems={filteredPartners.length}
         itemsPerPage={ITEMS_PER_PAGE}
         page={safePage}
         onPageChange={setPage}

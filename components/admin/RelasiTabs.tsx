@@ -1,20 +1,28 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Building2, Handshake, Network, Users } from "lucide-react";
-import type { TeamMemberRow, GroupCompanyRow, PartnerRow, DistributionEntityRow } from "@/lib/admin-data";
+import { Award, Building2, Handshake, Network, Users } from "lucide-react";
+import type {
+  TeamMemberRow,
+  GroupCompanyRow,
+  PartnerRow,
+  DistributionEntityRow,
+  CompanyCertificateRow,
+} from "@/lib/admin-data";
 import TeamTab from "@/components/admin/TeamTab";
 import GroupTab from "@/components/admin/GroupTab";
 import PartnerTab from "@/components/admin/PartnerTab";
 import DistributionTab from "@/components/admin/DistributionTab";
+import CertificateTab from "@/components/admin/CertificateTab";
 
-type TabKey = "team" | "groups" | "partners" | "distribution";
+type TabKey = "team" | "groups" | "partners" | "distribution" | "certificates";
 
 const TABS: { key: TabKey; label: string; icon: typeof Users }[] = [
   { key: "team", label: "Tim Internal", icon: Users },
   { key: "groups", label: "Grup Perusahaan", icon: Building2 },
   { key: "partners", label: "Partner", icon: Handshake },
   { key: "distribution", label: "Jaringan Distribusi", icon: Network },
+  { key: "certificates", label: "Sertifikat", icon: Award },
 ];
 
 export default function RelasiTabs({
@@ -22,11 +30,13 @@ export default function RelasiTabs({
   groups,
   partners,
   distribution,
+  certificates,
 }: {
   team: TeamMemberRow[];
   groups: GroupCompanyRow[];
   partners: PartnerRow[];
   distribution: DistributionEntityRow[];
+  certificates: CompanyCertificateRow[];
 }) {
   const [active, setActive] = useState<TabKey>("team");
   const id = useId();
@@ -37,6 +47,7 @@ export default function RelasiTabs({
     groups: groups.length,
     partners: partners.length,
     distribution: distribution.length,
+    certificates: certificates.length,
   };
 
   return (
@@ -83,6 +94,7 @@ export default function RelasiTabs({
         <div id={`${id}-panel-groups`} role="tabpanel" aria-labelledby={`${id}-tab-groups`} hidden={active !== "groups"}><GroupTab groups={groups} /></div>
         <div id={`${id}-panel-partners`} role="tabpanel" aria-labelledby={`${id}-tab-partners`} hidden={active !== "partners"}><PartnerTab partners={partners} /></div>
         <div id={`${id}-panel-distribution`} role="tabpanel" aria-labelledby={`${id}-tab-distribution`} hidden={active !== "distribution"}><DistributionTab entities={distribution} /></div>
+        <div id={`${id}-panel-certificates`} role="tabpanel" aria-labelledby={`${id}-tab-certificates`} hidden={active !== "certificates"}><CertificateTab certificates={certificates} /></div>
       </div>
     </div>
   );

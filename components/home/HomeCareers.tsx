@@ -15,7 +15,7 @@ export default async function HomeCareers({ items, available }: { items: MikaJob
           <div>
             <div className="mb-4 flex items-center gap-3">
               <div className="h-0.5 w-6 bg-[#0EA5A0]" />
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0EA5A0]">Mika Career</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0EA5A0]">{t("eyebrow")}</p>
             </div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl" style={{ color: "var(--text-primary)" }}>
               {t("title")}
