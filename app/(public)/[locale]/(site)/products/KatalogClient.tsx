@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 
-import { useState, useMemo, Suspense } from "react";
+import { useState, useMemo, useRef, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link, { useRouter } from "@/i18n/navigation";
 import Image from "next/image";
@@ -19,7 +19,14 @@ import {
   Droplets,
   FlaskConical,
   FileText,
+  Layers,
+  Waves,
+  ChevronDown,
+  ExternalLink,
+  ShoppingBag,
+  Store,
 } from "lucide-react";
+import { MARKETPLACE_CHANNELS } from "@/lib/data/marketplace-channels";
 import type { B2BCatalogueView } from "@/lib/public-product-presentation";
 import RfqModal from "@/components/product/RfqModal";
 import EmptyState from "@/components/ui/EmptyState";
@@ -55,21 +62,11 @@ const COMPANY_CATEGORIES = [
 const BRAND_CHIPS = ["Semua", "TALPHA", "CYLAB", "AUTENTIK", "ULLUN", "EPAL"];
 
 const FEATURED_SOLUTIONS = [
-  {
-    icon: Cpu,
-    tag: "TALPHA & AUTENTIK",
-    link: "/products?brand=Talpha",
-  },
-  {
-    icon: Droplets,
-    tag: "CYLAB WATER TECH",
-    link: "/products?brand=Cylab",
-  },
-  {
-    icon: FlaskConical,
-    tag: "ULLUN INFRASTRUCTURE",
-    link: "/products?brand=Ullun",
-  },
+  { icon: Cpu, tag: "AIR QUALITY IOT", brand: "Talpha" },
+  { icon: Droplets, tag: "WATER PURIFICATION", brand: "Cylab" },
+  { icon: Layers, tag: "SMART INSTRUMENTS", brand: "Autentik" },
+  { icon: Waves, tag: "WASTEWATER SYSTEM", brand: "Epal" },
+  { icon: FlaskConical, tag: "LAB FURNITURE & SAFETY", brand: "Ullun" },
 ];
 
 function ProductCard({
@@ -208,6 +205,26 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
 
   // Single RFQ modal state (lifted from ProductCard)
   const [rfqProduct, setRfqProduct] = useState<B2BCatalogueView | null>(null);
+  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
+  const storeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!storeMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (storeMenuRef.current && !storeMenuRef.current.contains(e.target as Node)) {
+        setStoreMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setStoreMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [storeMenuOpen]);
 
   const handleBrandChipClick = (brandChip: string) => {
     setActiveBrand(brandChip);
@@ -374,8 +391,8 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
       {/* Main Catalog Container */}
       <div className="max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
         
-        {/* FEATURED SOLUTIONS SECTION (3 Premium Cards) */}
-        <section className="mb-16">
+        {/* FEATURED SOLUTIONS SECTION (5 Compact Brand Cards) */}
+        <section className="mb-14">
           <div className="text-center mb-8">
             <h2 className="text-2xl sm:text-3xl font-extrabold mb-2" style={{ color: "var(--text-primary)" }}>
               {t("solutionsTitle")}
@@ -385,40 +402,47 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {FEATURED_SOLUTIONS.map((item, idx) => {
               const IconComp = item.icon;
+              const isSelected = activeBrand.toLowerCase() === item.brand.toLowerCase();
               return (
                 <div
-                  key={idx}
-                  className="rounded-[22px] p-8 border shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
+                  key={item.brand}
+                  className={`rounded-2xl p-5 border shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group ${isSelected ? "border-[#0EA5A0] ring-1 ring-[#0EA5A0]/30" : ""}`}
                   style={{
                     backgroundColor: "var(--bg-card)",
-                    borderColor: "var(--border-subtle)",
+                    borderColor: isSelected ? "#0EA5A0" : "var(--border-subtle)",
                   }}
                 >
                   <div>
-                    <div className="w-12 h-12 rounded-2xl bg-[#0EA5A0]/10 text-[#0EA5A0] flex items-center justify-center mb-6 group-hover:bg-[#0EA5A0] group-hover:text-white transition-all duration-300">
-                      <IconComp size={24} />
+                    <div className="w-10 h-10 rounded-xl bg-[#0EA5A0]/10 text-[#0EA5A0] flex items-center justify-center mb-4 group-hover:bg-[#0EA5A0] group-hover:text-white transition-all duration-300">
+                      <IconComp size={20} aria-hidden="true" />
                     </div>
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0EA5A0] block mb-1">
                       {item.tag}
                     </span>
-                    <h3 className="text-xl font-bold mb-3 group-hover:text-[#0EA5A0] transition-colors" style={{ color: "var(--text-primary)" }}>
+                    <h3 className="text-lg font-bold mb-2 group-hover:text-[#0EA5A0] transition-colors" style={{ color: "var(--text-primary)" }}>
                       {t(`solutions.${idx}.title`)}
                     </h3>
-                    <p className="text-sm leading-relaxed mb-6" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-xs sm:text-[13px] leading-relaxed mb-5" style={{ color: "var(--text-secondary)" }}>
                       {t(`solutions.${idx}.description`)}
                     </p>
                   </div>
 
-                  <Link
-                    href={item.link}
-                    className="inline-flex items-center gap-2 text-sm font-bold text-teal-600 dark:text-teal-300 hover:text-[#0D9E98] transition-colors group/link mt-auto"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleBrandChipClick(item.brand);
+                      document
+                        .getElementById("catalog-grid")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-600 dark:text-teal-300 hover:text-[#0D9E98] transition-colors group/link mt-auto cursor-pointer text-left"
                   >
                     <span>{t("explore")}</span>
-                    <ArrowRight size={14} className="group-hover/link:translate-x-1 transition-transform" />
-                  </Link>
+                    <ArrowRight size={14} className="group-hover/link:translate-x-1 transition-transform" aria-hidden="true" />
+                  </button>
                 </div>
               );
             })}
@@ -426,7 +450,7 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
         </section>
 
         {/* CATALOG CONTENT GRID WITH LEFT SIDEBAR */}
-        <div className="grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] gap-6 xl:gap-8 items-start pt-6">
+        <div id="catalog-grid" className="grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] gap-6 xl:gap-8 items-start pt-6 scroll-mt-24">
           
           {/* LEFT SIDEBAR: Minimal Category Navigation */}
           <aside
@@ -655,17 +679,143 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
               {t("sales")}
               <ArrowRight size={18} />
             </Link>
-            <Link
-              href="/store"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold border transition-all shadow-sm"
-              style={{
-                backgroundColor: "var(--bg-card)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            >
-              {t("store")}
-            </Link>
+            <div ref={storeMenuRef} className="relative inline-block text-left">
+              <button
+                type="button"
+                aria-expanded={storeMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setStoreMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-2 px-7 py-4 rounded-xl font-bold border transition-all shadow-sm hover:border-[#0EA5A0] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: storeMenuOpen ? "#0EA5A0" : "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <Store size={18} className="text-[#0EA5A0]" aria-hidden="true" />
+                <span>{t("store")}</span>
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform duration-200 ${storeMenuOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {storeMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={t("storeChannels.choose")}
+                  className="absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-0 bottom-full mb-2.5 z-30 w-72 rounded-2xl border p-2 shadow-xl"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    borderColor: "var(--border-color)",
+                  }}
+                >
+                  <p
+                    className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {t("storeChannels.choose")}
+                  </p>
+                  <div className="space-y-1">
+                    <a
+                      role="menuitem"
+                      href={MARKETPLACE_CHANNELS.tokopediaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setStoreMenuOpen(false)}
+                      className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                          <ShoppingBag size={16} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                            {t("storeChannels.tokopedia")}
+                          </p>
+                          <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
+                            {t("storeChannels.tokopediaHint")}
+                          </p>
+                        </div>
+                      </div>
+                      <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                    </a>
+
+                    {MARKETPLACE_CHANNELS.shopeeUrl ? (
+                      <a
+                        role="menuitem"
+                        href={MARKETPLACE_CHANNELS.shopeeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setStoreMenuOpen(false)}
+                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-orange-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                            <ShoppingBag size={16} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                              {t("storeChannels.shopee")}
+                            </p>
+                            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
+                              {t("storeChannels.shopeeHint")}
+                            </p>
+                          </div>
+                        </div>
+                        <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <div
+                        role="menuitem"
+                        aria-disabled="true"
+                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 opacity-60 cursor-not-allowed select-none"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                            <ShoppingBag size={16} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                              {t("storeChannels.shopee")}
+                            </p>
+                            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
+                              {t("storeChannels.comingSoon")}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                          {t("storeChannels.comingSoon")}
+                        </span>
+                      </div>
+                    )}
+
+                    <Link
+                      role="menuitem"
+                      href="/store"
+                      onClick={() => setStoreMenuOpen(false)}
+                      className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#0EA5A0]/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0EA5A0]/15 text-[#0EA5A0]">
+                          <Store size={16} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                            {t("storeChannels.website")}
+                          </p>
+                          <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
+                            {t("storeChannels.websiteHint")}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight size={14} className="shrink-0 text-[#0EA5A0]" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>

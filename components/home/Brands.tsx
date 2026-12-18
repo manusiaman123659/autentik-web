@@ -396,43 +396,54 @@ export default function Brands({
               })}
             </div>
 
-            {/* Uniform Partner Card Grid */}
+            {/* Uniform Partner Card Grid (logo-only when logo exists, icon+text otherwise) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-              {visiblePartners.map((partner) => (
-                <div
-                  key={partner.id}
-                  className="flex min-h-[54px] items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors hover:border-[#0EA5A0]/60"
-                  style={{
-                    backgroundColor: "var(--bg-secondary)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 overflow-hidden">
-                    {partner.logoUrl ? (
-                      <Image
-                        src={partner.logoUrl}
-                        alt={partner.name}
-                        width={24}
-                        height={24}
-                        className="h-6 w-6 object-contain"
-                      />
-                    ) : (
+              {visiblePartners.map((partner) =>
+                partner.logoUrl ? (
+                  <div
+                    key={partner.id}
+                    title={partner.name}
+                    aria-label={partner.name}
+                    className="group flex min-h-[60px] items-center justify-center rounded-lg border px-4 py-2 transition-all hover:border-[#0EA5A0]/60"
+                    style={{
+                      backgroundColor: "var(--bg-secondary)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <Image
+                      src={partner.logoUrl}
+                      alt={partner.name}
+                      width={140}
+                      height={44}
+                      className="h-10 w-auto max-w-[140px] object-contain transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    key={partner.id}
+                    title={partner.name}
+                    className="flex min-h-[60px] items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors hover:border-[#0EA5A0]/60"
+                    style={{
+                      backgroundColor: "var(--bg-secondary)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 overflow-hidden">
                       <ActiveCategoryIcon
                         size={15}
                         className="text-[#0EA5A0]"
                         aria-hidden="true"
                       />
-                    )}
+                    </div>
+                    <span
+                      className="min-w-0 text-xs font-medium leading-snug line-clamp-2"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {partner.name}
+                    </span>
                   </div>
-                  <span
-                    className="min-w-0 text-xs font-medium leading-snug line-clamp-2"
-                    style={{ color: "var(--text-primary)" }}
-                    title={partner.name}
-                  >
-                    {partner.name}
-                  </span>
-                </div>
-              ))}
+                ),
+              )}
             </div>
 
             {/* Expand / Collapse Controls */}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/i18n/navigation";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Factory } from "lucide-react";
 import type { HeroSlideResolved } from "@/lib/public-data";
+import InteractiveDotGrid from "@/components/home/InteractiveDotGrid";
 
 const AUTO_SLIDE_MS = 5000;
 
@@ -19,6 +20,7 @@ function getCircularOffset(index: number, current: number, total: number): numbe
 
 export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
   const t = useTranslations("home.hero");
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -47,11 +49,9 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
 
   return (
     <section
+      ref={sectionRef}
       aria-label={t("portfolioLabel")}
-      className="relative overflow-hidden border-b border-base pt-20 pb-8 sm:pt-24 sm:pb-10"
-      style={{
-        background: "linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%)",
-      }}
+      className="relative overflow-hidden border-b border-base bg-white dark:bg-[#0B1F3A] pt-20 pb-8 sm:pt-24 sm:pb-10"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -59,14 +59,7 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
     >
       <h1 className="sr-only">PT Autentik Karya Analitika — {activeSlide.productName}</h1>
 
-      {/* Subtle brand-accent glow behind active card */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto h-80 w-[520px] rounded-full opacity-15 blur-3xl transition-colors duration-700"
-        style={{
-          background: `radial-gradient(circle, ${activeSlide.accentColor || "#0EA5A0"}, transparent 70%)`,
-        }}
-      />
+      <InteractiveDotGrid containerRef={sectionRef} />
 
       <div className="container-custom relative z-10">
         {/* Stacked Coverflow Stage (Portrait Cards + Smooth 3D Motion) */}
