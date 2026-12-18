@@ -5,6 +5,9 @@ import { isPublicLocale } from "@/i18n/locales";
 import { loadMessages } from "@/i18n/messages";
 import { publicMetadata } from "@/i18n/metadata";
 import { resolvePublicB2BProducts } from "@/lib/public-b2b-products";
+import { listPublishedPortfolios } from "@/lib/portfolio-data";
+import { groups as staticGroups } from "@/lib/data/groups";
+import { partners as staticPartners } from "@/lib/data/partners";
 import Hero from "@/components/home/Hero";
 import AboutUs from "@/components/home/AboutUs";
 import Brands from "@/components/home/Brands";
@@ -16,7 +19,10 @@ import HomeCareers from "@/components/home/HomeCareers";
 import {
   getHomepageFeaturedProducts,
   getPublicCareerListings,
+  listPublicCertificates,
   listPublicDistributionEntities,
+  listPublicGroups,
+  listPublicPartners,
   getWhatsAppContact,
   listPublicBrands,
   resolveHeroSlides,
@@ -37,19 +43,32 @@ export default async function HomePage() {
   const { common, navigation, home, requests } = await loadMessages(locale);
   const [
     brandItems,
+    publicGroups,
+    publicPartners,
+    publicCertificates,
     careerListings,
     featuredProducts,
     distributionEntities,
     distributorContact,
     salesContact,
+    portfolioRes,
   ] = await Promise.all([
     listPublicBrands(),
+    listPublicGroups(),
+    listPublicPartners(),
+    listPublicCertificates(),
     getPublicCareerListings({ page: 1, per_page: 3 }),
     getHomepageFeaturedProducts(),
     listPublicDistributionEntities(),
     getWhatsAppContact("mika_distributor_inquiry"),
     getWhatsAppContact("mika_product_sales"),
+    listPublishedPortfolios(),
   ]);
+  const homeGroups = publicGroups.length > 0 ? publicGroups : staticGroups;
+  const homePartners = publicPartners.length > 0 ? publicPartners : staticPartners;
+  const trademarkEntries = portfolioRes.entries.filter(
+    (entry) => entry.entry_kind === "trademark",
+  );
   const resolved = await resolvePublicB2BProducts(featuredProducts, locale);
   const contentById = new Map(resolved.map(product => [product.canonical.id, product]));
   const heroSlides = resolveHeroSlides(featuredProducts).map(slide => ({
@@ -72,7 +91,13 @@ export default async function HomePage() {
     <main className="flex-grow">
       <Hero slides={heroSlides} />
       <AboutUs />
-      <Brands items={brandItems} />
+      <Brands
+        items={brandItems}
+        groups={homeGroups}
+        partners={homePartners}
+        certificates={publicCertificates}
+        trademarks={trademarkEntries}
+      />
       <CoreSolutions />
       {hasGroupDistribution && (
         <DistributionNetworkTeaser entities={distributionEntities} number={distributorContact?.number ?? null} />

@@ -66,10 +66,13 @@ export interface GroupCompany {
   url?: string;
 }
 
+export type PartnerCategory = "education" | "industry" | "government" | "healthcare";
+
 export interface Partner {
   id: string;
   name: string;
   shortName: string;
+  category?: PartnerCategory;
   logoUrl?: string;
   url?: string;
 }

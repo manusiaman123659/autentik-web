@@ -127,10 +127,10 @@ L.push("");
 L.push("-- ---------------------------------------------------------- partners");
 partners.forEach((p, i) => {
   L.push(
-    `insert into public.partners (id, name, short_name, logo_url, url, is_visible, sort_order) values (${q(
+    `insert into public.partners (id, name, short_name, category, logo_url, url, is_visible, sort_order) values (${q(
       p.id
-    )}, ${q(p.name)}, ${q(p.shortName)}, ${q(p.logoUrl ?? "")}, ${q(p.url ?? "")}, true, ${i}) ` +
-      `on conflict (id) do update set name = excluded.name, short_name = excluded.short_name, logo_url = excluded.logo_url, url = excluded.url, sort_order = excluded.sort_order;`
+    )}, ${q(p.name)}, ${q(p.shortName)}, ${q(p.category ?? "industry")}, ${q(p.logoUrl ?? "")}, ${q(p.url ?? "")}, true, ${i}) ` +
+      `on conflict (id) do update set name = excluded.name, short_name = excluded.short_name, category = excluded.category, logo_url = excluded.logo_url, url = excluded.url, sort_order = excluded.sort_order;`
   );
 });
 

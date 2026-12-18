@@ -1,87 +1,929 @@
 "use client";
-import { useTranslations } from "next-intl";
 
+import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "@/i18n/navigation";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  Factory,
+  FileText,
+  GraduationCap,
+  Hospital,
+  Landmark,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
-import AnimatedElement from "@/components/ui/ScrollAnimations";
-import type { PublicBrandItem } from "@/lib/public-data";
+import {
+  BRAND_CERTIFICATES,
+  CERTIFICATE_DOCUMENTS,
+  type BrandCertificateInfo,
+  type CertificateCategoryKey,
+  type CertificateDocument,
+} from "@/lib/data/certificates";
+import type { PublicBrandItem, PublicCertificateItem } from "@/lib/public-data";
+import type { PublicPortfolio } from "@/lib/portfolio-types";
+import type { GroupCompany, Partner, PartnerCategory } from "@/types";
 
-const brandGridColumns: Record<number, string> = {
-  1: "grid-cols-1",
-  2: "grid-cols-2",
-  3: "grid-cols-2 sm:grid-cols-3",
-  4: "grid-cols-2 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-};
+type ActiveTab = "brands" | "groups" | "partners";
 
-export default function Brands({ items }: { items: PublicBrandItem[] }) {
+const PARTNER_PREVIEW_LIMIT = 12;
+
+const CERTIFICATE_KEYS: readonly CertificateCategoryKey[] = [
+  "trademark",
+  "tkdn",
+  "iso9001",
+  "postel",
+] as const;
+
+function findBrandCertificate(brand: PublicBrandItem): BrandCertificateInfo | null {
+  const byId = BRAND_CERTIFICATES[brand.id.trim().toLowerCase()];
+  if (byId) return byId;
+  return BRAND_CERTIFICATES[brand.name.trim().toLowerCase()] ?? null;
+}
+
+const PARTNER_CATEGORIES: {
+  key: PartnerCategory;
+  icon: typeof GraduationCap;
+}[] = [
+  { key: "education", icon: GraduationCap },
+  { key: "industry", icon: Factory },
+  { key: "government", icon: Landmark },
+  { key: "healthcare", icon: Hospital },
+];
+
+function resolveAdminBrandLogo(brand: PublicBrandItem, theme: string): string {
+  return theme === "dark"
+    ? brand.logoSrcDark || brand.logoSrc
+    : brand.logoSrc || brand.logoSrcDark || "";
+}
+
+function findBrandTrademark(
+  brand: PublicBrandItem,
+  trademarks: PublicPortfolio[],
+): PublicPortfolio | null {
+  const needle = brand.name.trim().toLowerCase();
+  const idNeedle = brand.id.trim().toLowerCase();
+  return (
+    trademarks.find((entry) => {
+      const haystack = `${entry.title} ${entry.summary} ${entry.description}`.toLowerCase();
+      return haystack.includes(needle) || haystack.includes(idNeedle);
+    }) ?? null
+  );
+}
+
+export default function Brands({
+  items,
+  groups = [],
+  partners = [],
+  certificates,
+  trademarks = [],
+}: {
+  items: PublicBrandItem[];
+  groups?: GroupCompany[];
+  partners?: Partner[];
+  certificates?: PublicCertificateItem[];
+  trademarks?: PublicPortfolio[];
+}) {
   const t = useTranslations("home.brands");
   const { theme } = useTheme();
 
-  if (items.length === 0) return null;
+  const [activeTab, setActiveTab] = useState<ActiveTab>("brands");
+  const [activePartnerCategory, setActivePartnerCategory] =
+    useState<PartnerCategory>("education");
+  const [selectedBrand, setSelectedBrand] = useState<PublicBrandItem | null>(null);
+  const [selectedCertCategory, setSelectedCertCategory] =
+    useState<CertificateCategoryKey | null>(null);
+  const [selectedCertDocId, setSelectedCertDocId] = useState<string | null>(null);
+  const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
+
+  const certificatesByCategory = useMemo(() => {
+    if (!certificates || certificates.length === 0) {
+      return CERTIFICATE_DOCUMENTS;
+    }
+    const grouped: Record<CertificateCategoryKey, CertificateDocument[]> = {
+      trademark: [],
+      tkdn: [],
+      iso9001: [],
+      postel: [],
+    };
+    for (const cert of certificates) {
+      grouped[cert.category]?.push(cert);
+    }
+    return grouped;
+  }, [certificates]);
+
+  const openCertCategory = (category: CertificateCategoryKey) => {
+    setSelectedCertCategory(category);
+    setSelectedCertDocId(certificatesByCategory[category][0]?.id ?? null);
+  };
+
+  const closeCertCategory = () => {
+    setSelectedCertCategory(null);
+    setSelectedCertDocId(null);
+  };
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+
+  const partnersByCategory = useMemo(() => {
+    const grouped: Record<PartnerCategory, Partner[]> = {
+      education: [],
+      industry: [],
+      government: [],
+      healthcare: [],
+    };
+    for (const partner of partners) {
+      const cat = partner.category ?? "industry";
+      grouped[cat].push(partner);
+    }
+    return grouped;
+  }, [partners]);
+
+  // Escape key closes active popup modal
+  const hasOpenModal = Boolean(selectedBrand || selectedCertCategory);
+  useEffect(() => {
+    if (!hasOpenModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedBrand(null);
+        closeCertCategory();
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [hasOpenModal]);
+
+  const selectedTrademark = useMemo(
+    () => (selectedBrand ? findBrandTrademark(selectedBrand, trademarks) : null),
+    [selectedBrand, trademarks],
+  );
+  const selectedDynamicBrandCert = useMemo(() => {
+    if (!selectedBrand || !certificates || certificates.length === 0) return null;
+    const idNeedle = selectedBrand.id.trim().toLowerCase();
+    const nameNeedle = selectedBrand.name.trim().toLowerCase();
+    return (
+      certificates.find(
+        (c) =>
+          c.category === "trademark" &&
+          c.brandSlug &&
+          (c.brandSlug.trim().toLowerCase() === idNeedle ||
+            c.brandSlug.trim().toLowerCase() === nameNeedle),
+      ) ?? null
+    );
+  }, [selectedBrand, certificates]);
+  const selectedLocalCert = useMemo(
+    () => (selectedBrand ? findBrandCertificate(selectedBrand) : null),
+    [selectedBrand],
+  );
+  const certificatePdfUrl =
+    selectedDynamicBrandCert?.pdfUrl ?? selectedLocalCert?.pdfUrl ?? null;
+  const certificateImageUrl = selectedTrademark?.image_url ?? null;
+
+  const activeCategoryMeta =
+    PARTNER_CATEGORIES.find((c) => c.key === activePartnerCategory) ?? PARTNER_CATEGORIES[0];
+  const ActiveCategoryIcon = activeCategoryMeta.icon;
+  const activePartnerList = partnersByCategory[activePartnerCategory] ?? [];
+  const isCurrentExpanded = Boolean(expandedCategories[activePartnerCategory]);
+  const visiblePartners = isCurrentExpanded
+    ? activePartnerList
+    : activePartnerList.slice(0, PARTNER_PREVIEW_LIMIT);
+  const hiddenPartnerCount = activePartnerList.length - visiblePartners.length;
 
   return (
-    <section className="py-24" id="brands" style={{ backgroundColor: "var(--bg-secondary)" }}>
-      <div className="max-w-7xl mx-auto px-8 lg:px-16">
-        <AnimatedElement type="fade-up">
-          <div className="mb-14">
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="h-[2px] w-6 bg-[#0EA5A0]" />
-              <h4
-                className="text-[11px] font-bold tracking-widest uppercase"
-                style={{ color: "var(--text-secondary)" }}
+    <section
+      id="brands"
+      className="py-10 sm:py-12 border-b border-base"
+      style={{ backgroundColor: "var(--bg-secondary)" }}
+    >
+      <div className="container-custom">
+        {/* Compact Main Tab Switcher */}
+        <div
+          className="flex flex-wrap items-center justify-center gap-2 mb-6"
+          role="tablist"
+          aria-label={t("eyebrow")}
+        >
+          {(
+            [
+              { id: "brands", label: t("tabBrands") },
+              { id: "groups", label: t("tabGroups") },
+              { id: "partners", label: t("tabPartners") },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-10 rounded-full px-5 py-2 text-sm font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] ${
+                  isActive ? "text-white shadow-sm" : "border hover:border-[#0EA5A0]"
+                }`}
+                style={
+                  isActive
+                    ? { backgroundColor: "#0B1F3A" }
+                    : {
+                        backgroundColor: "var(--bg-card)",
+                        borderColor: "var(--border-color)",
+                        color: "var(--text-primary)",
+                      }
+                }
               >
-                {t("eyebrow")}
-              </h4>
-            </div>
-            <h2
-              className="text-4xl md:text-5xl font-bold tracking-tight leading-[1.15]"
-              style={{ color: "var(--text-primary)" }}
-            >
-               {t("title")}
-            </h2>
-            <p
-              className="text-sm leading-relaxed mt-4 max-w-lg"
-              style={{ color: "var(--text-secondary)" }}
-            >
-               {t("description")}
-            </p>
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab 1: Brand Kami (100% synced from Admin / Supabase brands table) */}
+        {activeTab === "brands" && items.length > 0 && (
+          <div
+            role="tabpanel"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 rounded-xl border overflow-hidden"
+            style={{
+              backgroundColor: "var(--bg-card)",
+              borderColor: "var(--border-color)",
+            }}
+          >
+            {items.map((brand) => {
+              const logoSrc = resolveAdminBrandLogo(brand, theme);
+              const logoKey = `${brand.id}:${logoSrc}`;
+              const showImage = Boolean(logoSrc) && !failedLogos[logoKey];
+              return (
+                <button
+                  key={brand.id}
+                  type="button"
+                  onClick={() => setSelectedBrand(brand)}
+                  aria-label={t("view", { name: brand.name })}
+                  className="group flex min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r px-5 transition-all duration-200 hover:bg-[#0EA5A0]/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0EA5A0]"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {showImage ? (
+                    <Image
+                      src={logoSrc}
+                      alt={brand.name}
+                      width={150}
+                      height={70}
+                      onError={() =>
+                        setFailedLogos((prev) => ({ ...prev, [logoKey]: true }))
+                      }
+                      className="h-9 sm:h-11 w-auto max-w-full object-contain opacity-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-105"
+                    />
+                  ) : (
+                    <span
+                      className="text-base sm:text-xl font-black tracking-[0.16em] opacity-85 transition-all duration-200 group-hover:opacity-100 group-hover:text-[#0EA5A0]"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {brand.name.toUpperCase()}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </AnimatedElement>
+        )}
+
+        {/* Tab 2: Grup Kami */}
+        {activeTab === "groups" && (
+          <div
+            role="tabpanel"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+          >
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                className="flex items-center gap-3.5 rounded-xl border px-4 py-3.5 transition-colors hover:border-[#0EA5A0]"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: "var(--border-color)",
+                }}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 p-1.5 overflow-hidden">
+                  {group.logoUrl ? (
+                    <Image
+                      src={group.logoUrl}
+                      alt={group.legalName || group.name}
+                      width={44}
+                      height={44}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Building2 size={20} className="text-[#0EA5A0]" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className="text-sm font-bold leading-snug"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    {group.legalName || group.name}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Tab 3: Partner Kami (Compact Category Sub-Tabs + Uniform Responsive Grid) */}
+        {activeTab === "partners" && (
+          <div
+            role="tabpanel"
+            className="rounded-xl border p-4 sm:p-5 space-y-4"
+            style={{
+              backgroundColor: "var(--bg-card)",
+              borderColor: "var(--border-color)",
+            }}
+          >
+            {/* Sub-Tab Category Filter Pills */}
+            <div
+              className="flex flex-wrap items-center justify-center gap-2 pb-3 border-b"
+              style={{ borderColor: "var(--border-subtle)" }}
+              role="tablist"
+              aria-label={t("tabPartners")}
+            >
+              {PARTNER_CATEGORIES.map(({ key, icon: Icon }) => {
+                const count = partnersByCategory[key]?.length ?? 0;
+                if (count === 0) return null;
+                const isSelected = activePartnerCategory === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActivePartnerCategory(key)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] ${
+                      isSelected
+                        ? "border-[#0EA5A0] bg-[#0EA5A0]/10 text-[#0EA5A0]"
+                        : "hover:border-[#0EA5A0]/60"
+                    }`}
+                    style={
+                      isSelected
+                        ? undefined
+                        : {
+                            backgroundColor: "var(--bg-secondary)",
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }
+                    }
+                  >
+                    <Icon size={14} className="shrink-0" aria-hidden="true" />
+                    <span>{t(`partnerCategories.${key}`)}</span>
+                    <span
+                      className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        isSelected
+                          ? "bg-[#0EA5A0] text-white"
+                          : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Uniform Partner Card Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {visiblePartners.map((partner) => (
+                <div
+                  key={partner.id}
+                  className="flex min-h-[54px] items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors hover:border-[#0EA5A0]/60"
+                  style={{
+                    backgroundColor: "var(--bg-secondary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 overflow-hidden">
+                    {partner.logoUrl ? (
+                      <Image
+                        src={partner.logoUrl}
+                        alt={partner.name}
+                        width={24}
+                        height={24}
+                        className="h-6 w-6 object-contain"
+                      />
+                    ) : (
+                      <ActiveCategoryIcon
+                        size={15}
+                        className="text-[#0EA5A0]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                  <span
+                    className="min-w-0 text-xs font-medium leading-snug line-clamp-2"
+                    style={{ color: "var(--text-primary)" }}
+                    title={partner.name}
+                  >
+                    {partner.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Expand / Collapse Controls */}
+            {activePartnerList.length > PARTNER_PREVIEW_LIMIT && (
+              <div className="flex justify-center pt-1">
+                {hiddenPartnerCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedCategories((prev) => ({
+                        ...prev,
+                        [activePartnerCategory]: true,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                    style={{ backgroundColor: "#0EA5A0" }}
+                  >
+                    <span>{t("morePartners", { count: hiddenPartnerCount })}</span>
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedCategories((prev) => ({
+                        ...prev,
+                        [activePartnerCategory]: false,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors hover:border-[#0EA5A0] cursor-pointer focus-visible:outline-2"
+                    style={{
+                      borderColor: "var(--border-color)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    <span>{t("showLess")}</span>
+                    <ChevronUp size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Compact Interactive Strip: Sertifikat Kami */}
+        <div
+          className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border px-4 py-3"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            borderColor: "var(--border-color)",
+          }}
+        >
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <Award size={15} className="text-[#0EA5A0]" aria-hidden="true" />
+            {t("certificatesTitle")}:
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {CERTIFICATE_KEYS.filter(
+              (certKey) => certificatesByCategory[certKey].length > 0,
+            ).map((certKey) => {
+              const docCount = certificatesByCategory[certKey].length;
+              return (
+                <button
+                  key={certKey}
+                  type="button"
+                  onClick={() => openCertCategory(certKey)}
+                  className="group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 hover:border-[#0EA5A0] hover:bg-[#0EA5A0]/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                  style={{
+                    backgroundColor: "var(--bg-secondary)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <ShieldCheck size={13} className="text-[#0EA5A0] shrink-0" aria-hidden="true" />
+                  <span>{t(`certificates.${certKey}`)}</span>
+                  {docCount > 0 && (
+                    <span className="rounded-full bg-[#0EA5A0]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#0C8C87] dark:text-teal-300">
+                      {docCount}
+                    </span>
+                  )}
+                  <ArrowUpRight
+                    size={12}
+                    className="opacity-55 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 group-hover:text-[#0EA5A0]"
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-8 lg:px-16">
-        <AnimatedElement
-          type="stagger"
-          className={`grid border-l border-t ${brandGridColumns[items.length] ?? brandGridColumns[5]}`}
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          {items.map((brand) => (
-            <Link
-              key={brand.id}
-              href={`/products?brand=${encodeURIComponent(brand.brandFilter)}`}
-              aria-label={t("view", { name: brand.name })}
-              className="flex min-w-0 h-28 items-center justify-center border-b border-r px-5 opacity-75 transition-all duration-300 hover:bg-[#0EA5A0]/5 hover:opacity-100 md:h-32"
-              style={{ borderColor: "var(--border-subtle)" }}
+      {/* Certificate Category Modal (Desktop Split-View Live Preview + Mobile List Fallback) */}
+      {selectedCertCategory && (() => {
+        const docs = certificatesByCategory[selectedCertCategory];
+        const hasDocs = docs.length > 0;
+        const activeDoc =
+          docs.find((d) => d.id === selectedCertDocId) ?? docs[0] ?? null;
+
+        return (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cert-category-modal-title"
+          >
+            <div
+              className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+              onClick={closeCertCategory}
+              aria-hidden="true"
+            />
+            <div
+              className={`relative z-10 flex w-full flex-col overflow-hidden rounded-2xl border shadow-2xl ${
+                hasDocs
+                  ? "max-w-5xl max-h-[88vh] lg:h-[82vh] lg:max-h-[760px]"
+                  : "max-w-xl"
+              }`}
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-color)",
+              }}
             >
-              {brand.logoSrc ? (
-                <Image
-                  src={theme === "dark" ? (brand.logoSrcDark ?? brand.logoSrc) : brand.logoSrc}
-                  alt={brand.name}
-                  width={160}
-                  height={80}
-                  className="h-10 md:h-12 w-auto max-w-full object-contain"
-                />
+              {/* Modal Header */}
+              <div
+                className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5"
+                style={{
+                  background: "linear-gradient(135deg, #0B1F3A 0%, #0E2A4D 100%)",
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#14B8A6]">
+                    {t("certificatesTitle")}
+                  </p>
+                  <h3
+                    id="cert-category-modal-title"
+                    className="text-base sm:text-lg font-bold text-white truncate"
+                  >
+                    {t(`certificates.${selectedCertCategory}`)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeCertCategory}
+                  aria-label={t("closeModal")}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              {hasDocs && activeDoc ? (
+                <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
+                  {/* Left Column (~35% on desktop): Scrollable Document Selector */}
+                  <div
+                    className="flex w-full lg:w-[36%] shrink-0 flex-col min-h-0 lg:border-r"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <p
+                      className="shrink-0 px-4 py-3 text-xs leading-relaxed border-b"
+                      style={{
+                        color: "var(--text-secondary)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                    >
+                      {t(`certDescriptions.${selectedCertCategory}`)}
+                    </p>
+                    <div
+                      className="flex-1 overflow-y-auto p-3 space-y-2"
+                      role="listbox"
+                      aria-label={t(`certificates.${selectedCertCategory}`)}
+                    >
+                      {docs.map((doc) => {
+                        const isSelected = doc.id === activeDoc.id;
+                        return (
+                          <div
+                            key={doc.id}
+                            className={`rounded-xl border transition-all ${
+                              isSelected
+                                ? "border-[#0EA5A0] bg-[#0EA5A0]/10 shadow-xs"
+                                : "hover:border-[#0EA5A0]/50"
+                            }`}
+                            style={
+                              isSelected
+                                ? undefined
+                                : {
+                                    backgroundColor: "var(--bg-secondary)",
+                                    borderColor: "var(--border-subtle)",
+                                  }
+                            }
+                          >
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => setSelectedCertDocId(doc.id)}
+                              className="flex w-full items-start gap-2.5 p-3 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0EA5A0] rounded-xl"
+                            >
+                              <div
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                  isSelected
+                                    ? "bg-[#0EA5A0] text-white"
+                                    : "bg-[#0EA5A0]/10 text-[#0EA5A0]"
+                                }`}
+                              >
+                                <FileText size={15} aria-hidden="true" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p
+                                    className="text-xs sm:text-[13px] font-semibold leading-snug"
+                                    style={{ color: "var(--text-primary)" }}
+                                  >
+                                    {doc.title}
+                                  </p>
+                                  {doc.badge && (
+                                    <span className="rounded-full bg-[#0EA5A0]/15 px-2 py-0.5 text-[10px] font-bold text-[#0C8C87] dark:text-teal-300">
+                                      {doc.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className="mt-0.5 text-[11px] truncate"
+                                  style={{ color: "var(--text-secondary)" }}
+                                  title={doc.subtitle}
+                                >
+                                  {doc.subtitle}
+                                </p>
+                              </div>
+                            </button>
+
+                            {/* Mobile-only direct open button (< lg) */}
+                            <div
+                              className="flex items-center justify-end gap-2 px-3 pb-2.5 pt-1 border-t lg:hidden"
+                              style={{ borderColor: "var(--border-subtle)" }}
+                            >
+                              <a
+                                href={doc.pdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                                style={{ backgroundColor: "#0EA5A0" }}
+                              >
+                                <span>{t("viewPdf")}</span>
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Right Column (~65% on desktop): Live Document Preview */}
+                  <div className="hidden lg:flex lg:w-[64%] flex-col min-h-0">
+                    <div
+                      className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 border-b"
+                      style={{
+                        backgroundColor: "var(--bg-secondary)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className="text-sm font-bold truncate"
+                          style={{ color: "var(--text-primary)" }}
+                          title={activeDoc.title}
+                        >
+                          {activeDoc.title}
+                        </p>
+                        <p
+                          className="text-xs truncate"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {activeDoc.subtitle}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <a
+                          href={activeDoc.pdfUrl}
+                          download
+                          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-[#0EA5A0]"
+                          style={{
+                            backgroundColor: "var(--bg-card)",
+                            borderColor: "var(--border-color)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          <Download size={13} aria-hidden="true" />
+                          <span>{t("downloadPdf")}</span>
+                        </a>
+                        <a
+                          href={activeDoc.pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                          style={{ backgroundColor: "#0EA5A0" }}
+                        >
+                          <span>{t("openInNewTab")}</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-h-0 bg-slate-100 dark:bg-slate-900 p-2">
+                      <iframe
+                        key={activeDoc.id}
+                        src={`${activeDoc.pdfUrl}#view=FitH`}
+                        title={activeDoc.title}
+                        className="h-full w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
               ) : (
-                <span className="min-w-0 text-center text-base sm:text-xl font-black tracking-[0.14em] [overflow-wrap:anywhere]" style={{ color: "var(--text-primary)" }}>
-                  {brand.name.toUpperCase()}
-                </span>
+                <div className="p-5 space-y-4">
+                  <p
+                    className="text-xs sm:text-sm leading-relaxed"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {t(`certDescriptions.${selectedCertCategory}`)}
+                  </p>
+                  <div
+                    className="flex items-start gap-3 rounded-xl border p-4"
+                    style={{
+                      backgroundColor: "var(--bg-secondary)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <ShieldCheck
+                      size={24}
+                      className="shrink-0 text-[#0EA5A0] mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <p
+                      className="text-sm leading-relaxed"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {t("certIsoSummary")}
+                    </p>
+                  </div>
+                </div>
               )}
-            </Link>
-          ))}
-        </AnimatedElement>
-      </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Brand Trademark Certificate Popup Modal */}
+      {selectedBrand && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="brand-cert-modal-title"
+        >
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setSelectedBrand(null)}
+            aria-hidden="true"
+          />
+          <div
+            className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border shadow-2xl"
+            style={{
+              backgroundColor: "var(--bg-card)",
+              borderColor: "var(--border-color)",
+            }}
+          >
+            {/* Modal Header */}
+            <div
+              className="flex items-center justify-between gap-3 px-5 py-4"
+              style={{
+                background: "linear-gradient(135deg, #0B1F3A 0%, #0E2A4D 100%)",
+              }}
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#14B8A6]">
+                  {t("certModalBadge")}
+                </p>
+                <h3
+                  id="brand-cert-modal-title"
+                  className="text-lg font-bold text-white"
+                >
+                  {selectedBrand.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBrand(null)}
+                aria-label={t("closeModal")}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 space-y-4">
+              {certificatePdfUrl ? (
+                <div className="overflow-hidden rounded-xl border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-white/10">
+                  <iframe
+                    src={`${certificatePdfUrl}#view=FitH`}
+                    title={`${t("certModalBadge")} ${selectedBrand.name}`}
+                    className="h-[60vh] min-h-[380px] max-h-[540px] w-full"
+                  />
+                </div>
+              ) : certificateImageUrl ? (
+                <div className="relative h-80 sm:h-96 w-full overflow-hidden rounded-xl border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-white/10">
+                  <Image
+                    src={certificateImageUrl}
+                    alt={`${t("certModalBadge")} ${selectedBrand.name}`}
+                    fill
+                    sizes="(max-width: 640px) 90vw, 480px"
+                    className="object-contain p-2"
+                  />
+                </div>
+              ) : (
+                <div
+                  className="flex items-center gap-3 rounded-xl border p-4"
+                  style={{
+                    backgroundColor: "var(--bg-secondary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <ShieldCheck size={28} className="shrink-0 text-[#0EA5A0]" aria-hidden="true" />
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--text-primary)" }}>
+                    {t("certOfficialFallback", { name: selectedBrand.name })}
+                  </p>
+                </div>
+              )}
+
+              {(selectedDynamicBrandCert || selectedLocalCert || selectedTrademark) && (
+                <div className="space-y-1">
+                  <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                    {selectedDynamicBrandCert?.title ??
+                      selectedTrademark?.title ??
+                      `${t("certModalBadge")} — ${selectedBrand.name}`}
+                  </p>
+                  {(selectedDynamicBrandCert?.subtitle || selectedLocalCert?.registrationNo) && (
+                    <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                      {selectedDynamicBrandCert?.subtitle ||
+                        `DJKI · ${selectedLocalCert?.registrationNo}`}
+                    </p>
+                  )}
+                  {selectedTrademark?.summary && (
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      {selectedTrademark.summary}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Modal Footer CTA */}
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                {certificatePdfUrl ? (
+                  <a
+                    href={certificatePdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold transition-colors hover:border-[#0EA5A0]"
+                    style={{
+                      borderColor: "var(--border-color)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    <ExternalLink size={14} aria-hidden="true" />
+                    <span>{t("openPdf")}</span>
+                  </a>
+                ) : (
+                  <span />
+                )}
+                <Link
+                  href={`/products?brand=${encodeURIComponent(selectedBrand.brandFilter)}`}
+                  onClick={() => setSelectedBrand(null)}
+                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                  style={{ backgroundColor: "#0EA5A0" }}
+                >
+                  <span>{t("viewProducts", { name: selectedBrand.name })}</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
