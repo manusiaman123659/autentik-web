@@ -191,7 +191,7 @@ export function buildLlmsFullTxt(
     ...buildCoreHeaderLines(origin),
     "",
     "## Pertanyaan Umum Layanan Teknis (FAQ)",
-    ...(["calibration", "system", "warranty", "survey"] as const).flatMap((key) => [
+    ...(["system", "warranty", "survey"] as const).flatMap((key) => [
       `### ${sanitizeInline(ui.faq.items[key].question)}`,
       sanitizeInline(ui.faq.items[key].answer),
       "",

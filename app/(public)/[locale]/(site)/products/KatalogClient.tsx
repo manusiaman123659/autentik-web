@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 
-import { useState, useMemo, useRef, useEffect, Suspense } from "react";
+import { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link, { useRouter } from "@/i18n/navigation";
 import Image from "next/image";
@@ -21,12 +21,8 @@ import {
   FileText,
   Layers,
   Waves,
-  ChevronDown,
-  ExternalLink,
-  ShoppingBag,
-  Store,
 } from "lucide-react";
-import { MARKETPLACE_CHANNELS } from "@/lib/data/marketplace-channels";
+import StoreChannelMenu from "@/components/store/StoreChannelMenu";
 import type { B2BCatalogueView } from "@/lib/public-product-presentation";
 import RfqModal from "@/components/product/RfqModal";
 import EmptyState from "@/components/ui/EmptyState";
@@ -205,26 +201,6 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
 
   // Single RFQ modal state (lifted from ProductCard)
   const [rfqProduct, setRfqProduct] = useState<B2BCatalogueView | null>(null);
-  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
-  const storeMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!storeMenuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (storeMenuRef.current && !storeMenuRef.current.contains(e.target as Node)) {
-        setStoreMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setStoreMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [storeMenuOpen]);
 
   const handleBrandChipClick = (brandChip: string) => {
     setActiveBrand(brandChip);
@@ -679,143 +655,10 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
               {t("sales")}
               <ArrowRight size={18} />
             </Link>
-            <div ref={storeMenuRef} className="relative inline-block text-left">
-              <button
-                type="button"
-                aria-expanded={storeMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setStoreMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-7 py-4 rounded-xl font-bold border transition-all shadow-sm hover:border-[#0EA5A0] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-                style={{
-                  backgroundColor: "var(--bg-card)",
-                  borderColor: storeMenuOpen ? "#0EA5A0" : "var(--border-subtle)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                <Store size={18} className="text-[#0EA5A0]" aria-hidden="true" />
-                <span>{t("store")}</span>
-                <ChevronDown
-                  size={16}
-                  className={`transition-transform duration-200 ${storeMenuOpen ? "rotate-180" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {storeMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label={t("storeChannels.choose")}
-                  className="absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-0 bottom-full mb-2.5 z-30 w-72 rounded-2xl border p-2 shadow-xl"
-                  style={{
-                    backgroundColor: "var(--bg-card)",
-                    borderColor: "var(--border-color)",
-                  }}
-                >
-                  <p
-                    className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    {t("storeChannels.choose")}
-                  </p>
-                  <div className="space-y-1">
-                    <a
-                      role="menuitem"
-                      href={MARKETPLACE_CHANNELS.tokopediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setStoreMenuOpen(false)}
-                      className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                          <ShoppingBag size={16} aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                            {t("storeChannels.tokopedia")}
-                          </p>
-                          <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-                            {t("storeChannels.tokopediaHint")}
-                          </p>
-                        </div>
-                      </div>
-                      <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
-                    </a>
-
-                    {MARKETPLACE_CHANNELS.shopeeUrl ? (
-                      <a
-                        role="menuitem"
-                        href={MARKETPLACE_CHANNELS.shopeeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setStoreMenuOpen(false)}
-                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-orange-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400">
-                            <ShoppingBag size={16} aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                              {t("storeChannels.shopee")}
-                            </p>
-                            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-                              {t("storeChannels.shopeeHint")}
-                            </p>
-                          </div>
-                        </div>
-                        <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
-                      </a>
-                    ) : (
-                      <div
-                        role="menuitem"
-                        aria-disabled="true"
-                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 opacity-60 cursor-not-allowed select-none"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                            <ShoppingBag size={16} aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                              {t("storeChannels.shopee")}
-                            </p>
-                            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-                              {t("storeChannels.comingSoon")}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                          {t("storeChannels.comingSoon")}
-                        </span>
-                      </div>
-                    )}
-
-                    <Link
-                      role="menuitem"
-                      href="/store"
-                      onClick={() => setStoreMenuOpen(false)}
-                      className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#0EA5A0]/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0EA5A0]/15 text-[#0EA5A0]">
-                          <Store size={16} aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                            {t("storeChannels.website")}
-                          </p>
-                          <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-                            {t("storeChannels.websiteHint")}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowRight size={14} className="shrink-0 text-[#0EA5A0]" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
+            <StoreChannelMenu
+              variant="cta"
+              label={t("store")}
+            />
           </div>
         </div>
       </section>
