@@ -57,10 +57,8 @@ export default function InteractiveDotGrid({
     if (!ctx) return;
 
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const coarsePointerQuery = window.matchMedia("(pointer: coarse)");
 
-    const isStaticMode = () =>
-      reducedMotionQuery.matches || coarsePointerQuery.matches;
+    const isStaticMode = () => reducedMotionQuery.matches;
 
     const isDarkTheme = () => themeRef.current === "dark";
 
@@ -271,21 +269,31 @@ export default function InteractiveDotGrid({
       }
     };
 
-    const onPointerMove = (e: PointerEvent) => {
+    const updatePointer = (clientX: number, clientY: number) => {
       if (isStaticMode()) return;
       const rect = container.getBoundingClientRect();
-      pointerX = e.clientX - rect.left;
-      pointerY = e.clientY - rect.top;
+      pointerX = clientX - rect.left;
+      pointerY = clientY - rect.top;
       pointerActive = true;
       spawnCursorCluster(pointerX, pointerY, performance.now());
       scheduleRender();
     };
 
-    const onPointerLeave = () => {
+    const clearPointer = () => {
       pointerActive = false;
       pointerX = -9999;
       pointerY = -9999;
       scheduleRender();
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      updatePointer(e.clientX, e.clientY);
+    };
+
+    const onTouchStartOrMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+      updatePointer(touch.clientX, touch.clientY);
     };
 
     const forceRedraw = () => {
@@ -304,7 +312,11 @@ export default function InteractiveDotGrid({
     drawStatic();
 
     container.addEventListener("pointermove", onPointerMove, { passive: true });
-    container.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    container.addEventListener("pointerleave", clearPointer, { passive: true });
+    container.addEventListener("touchstart", onTouchStartOrMove, { passive: true });
+    container.addEventListener("touchmove", onTouchStartOrMove, { passive: true });
+    container.addEventListener("touchend", clearPointer, { passive: true });
+    container.addEventListener("touchcancel", clearPointer, { passive: true });
 
     const resizeObserver = new ResizeObserver(() => {
       buildGrid();
@@ -338,18 +350,20 @@ export default function InteractiveDotGrid({
       drawStatic();
     };
     reducedMotionQuery.addEventListener("change", onMediaChange);
-    coarsePointerQuery.addEventListener("change", onMediaChange);
 
     return () => {
       redrawRef.current = null;
       stopLoop();
       container.removeEventListener("pointermove", onPointerMove);
-      container.removeEventListener("pointerleave", onPointerLeave);
+      container.removeEventListener("pointerleave", clearPointer);
+      container.removeEventListener("touchstart", onTouchStartOrMove);
+      container.removeEventListener("touchmove", onTouchStartOrMove);
+      container.removeEventListener("touchend", clearPointer);
+      container.removeEventListener("touchcancel", clearPointer);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       themeObserver.disconnect();
       reducedMotionQuery.removeEventListener("change", onMediaChange);
-      coarsePointerQuery.removeEventListener("change", onMediaChange);
     };
   }, [containerRef]);
 
