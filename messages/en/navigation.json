@@ -29,5 +29,15 @@
   "iot": "IoT Telemetry & Monitoring",
   "lab": "Lab Furniture & Engineering",
   "calibration": "Calibration & Maintenance",
-  "water": "Water Treatment Systems"
+  "water": "Water Treatment Systems",
+  "storeChannels": {
+    "choose": "Choose a Purchasing Channel",
+    "shopee": "Shopee",
+    "shopeeHint": "Open official store on Shopee",
+    "tokopedia": "Tokopedia",
+    "tokopediaHint": "Open official store on Tokopedia",
+    "comingSoon": "Coming Soon",
+    "website": "Website",
+    "websiteHint": "Shop directly on our official site"
+  }
 }

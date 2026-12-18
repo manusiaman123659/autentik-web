@@ -73,7 +73,6 @@ const SERVICE_ITEM_IDS = [
 ] as const;
 
 const SERVICE_FAQ_KEYS = [
-  "calibration",
   "system",
   "warranty",
   "survey",

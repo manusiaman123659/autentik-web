@@ -9,6 +9,7 @@ import { ChevronDown, Menu, X, Search, Sun, Moon, ShoppingCart } from "lucide-re
 import MobileMenu, { type NavItem } from "./MobileMenu";
 import SearchModal from "./SearchModal";
 import CustomerAuthButton from "@/components/auth/CustomerAuthButton";
+import StoreChannelMenu from "@/components/store/StoreChannelMenu";
 import { useTheme } from "@/components/ThemeProvider";
 import { useCart } from "@/components/cart/CartProvider";
 
@@ -351,16 +352,13 @@ export default function Navbar() {
                 )}
               </Link>
 
-              {/* Store Button */}
-              <Link
-                href="/store"
+              {/* Store Channel Popover Button */}
+              <StoreChannelMenu
+                variant="navbar"
                 id="navbar-store-btn"
-                aria-label={t("marketplace")}
-                className="ml-2 hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-sm px-4 py-2 text-sm font-semibold text-white transition-[opacity,box-shadow] duration-200 hover:opacity-90 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] xl:flex"
-                style={{ backgroundColor: "#0B1F3A" }}
-              >
-                {t("store")}
-              </Link>
+                label={t("store")}
+                ariaLabel={t("marketplace")}
+              />
 
               {/* Mobile Hamburger */}
               <button

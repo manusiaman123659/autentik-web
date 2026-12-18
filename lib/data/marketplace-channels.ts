@@ -1,11 +1,10 @@
 /**
  * Tautan resmi kanal toko online PT Autentik Karya Analitika.
- * - Jika `shopeeUrl` dikosongkan (""), opsi Shopee di menu "Kunjungi Toko Resmi"
- *   otomatis tampil nonaktif dengan label "Segera Hadir".
- * - Begitu URL Shopee diisi, opsi tersebut otomatis aktif dan bisa diklik.
+ * Dipakai bersama oleh tombol "Komponen" di Navbar (desktop & mobile)
+ * serta tombol "Kunjungi Toko Resmi" di halaman /products.
  */
 export const MARKETPLACE_CHANNELS = {
+  shopeeUrl: "https://id.shp.ee/VfFCo8EA",
   tokopediaUrl:
     "https://vt.tiktok.com/ZSurRxdPw/?page=Mall&utm_campaign=client_share&utm_source=whatsapp&share_app_id=1180",
-  shopeeUrl: "",
 } as const;

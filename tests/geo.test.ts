@@ -87,8 +87,8 @@ describe("GEO — Entity Graph & Structured Data (lib/seo/jsonLd)", () => {
       assert.ok(String(firstService.url).endsWith(`${expectedPrefix}#iot-monitoring`));
 
       const questions = faqPage.mainEntity as Array<Record<string, unknown>>;
-      assert.equal(questions.length, 4);
-      assert.equal(questions[0].name, catalog.faq.items.calibration.question);
+      assert.equal(questions.length, 3);
+      assert.equal(questions[0].name, catalog.faq.items.system.question);
     }
   });
 });

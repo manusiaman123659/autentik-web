@@ -29,5 +29,15 @@
   "iot": "Telemetri & Monitoring IoT",
   "lab": "Furnitur & Rekayasa Lab",
   "calibration": "Kalibrasi & Perawatan",
-  "water": "Sistem Pengolahan Air"
+  "water": "Sistem Pengolahan Air",
+  "storeChannels": {
+    "choose": "Pilih Kanal Pembelian",
+    "shopee": "Shopee",
+    "shopeeHint": "Buka toko resmi di Shopee",
+    "tokopedia": "Tokopedia",
+    "tokopediaHint": "Buka toko resmi di Tokopedia",
+    "comingSoon": "Segera Hadir",
+    "website": "Situs Web",
+    "websiteHint": "Belanja langsung di situs resmi"
+  }
 }

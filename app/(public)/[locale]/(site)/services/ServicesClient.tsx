@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { isPublicLocale, localizeHref } from "@/i18n/locales";
+import { useTranslations } from "next-intl";
 import Link from "@/i18n/navigation";
 import {
   Cpu,
@@ -12,14 +11,11 @@ import {
   BarChart2,
   Headset,
   ArrowRight,
-  CheckCircle2,
   ShieldCheck,
   Clock,
   Wrench,
-  Sparkles,
   ChevronDown,
   ChevronUp,
-  PackageCheck,
 } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
@@ -34,99 +30,75 @@ const iconMap: Record<string, React.ComponentType<{ size?: number; className?: s
   Wrench,
 };
 
-const serviceDetailsData = [
+type HighlightKey = "one" | "two" | "three" | "four";
+
+const serviceDetailsData: {
+  id: string;
+  index: string;
+  category: string;
+  icon: string;
+  highlightKeys: readonly HighlightKey[];
+  hideTarget?: boolean;
+}[] = [
   {
     id: "iot-monitoring",
     index: "01",
     category: "iot",
     icon: "Cpu",
-    subtitle: "Integrasi sensor pintar & sistem peringatan dini otomatis",
+    highlightKeys: ["one", "two", "three", "four"],
+    hideTarget: true,
   },
   {
     id: "lab-engineering",
     index: "02",
     category: "lab",
     icon: "LayoutDashboard",
+    highlightKeys: ["one", "two", "three", "four"],
   },
   {
     id: "calibration",
     index: "03",
     category: "maintenance",
     icon: "Settings",
+    highlightKeys: ["one", "two", "three", "four"],
   },
   {
     id: "water-treatment",
     index: "04",
     category: "water",
     icon: "Droplets",
+    highlightKeys: ["one", "two", "three", "four"],
   },
   {
     id: "platform-integration",
     index: "05",
     category: "iot",
     icon: "BarChart2",
+    highlightKeys: ["one", "two", "three", "four"],
   },
   {
     id: "consulting",
     index: "06",
     category: "lab",
     icon: "Headset",
-  },
-];
-
-const fulfillmentPaths = [
-  {
-    icon: PackageCheck,
-    key: "ready",
-    cta: { href: "/store" },
-    tone: "#0EA5A0",
-  },
-  {
-    icon: Wrench,
-    key: "custom",
-    cta: { href: "/custom-request" },
-    tone: "#0B1F3A",
-  },
-  {
-    icon: Headset,
-    key: "thirdParty",
-    cta: {
-      href: "/contact",
-      external: true,
-    },
-    tone: "#25D366",
+    highlightKeys: ["one", "two", "three"],
+    hideTarget: true,
   },
 ];
 
 const processSteps = [
-  {
-    step: "01",
-  },
-  {
-    step: "02",
-  },
-  {
-    step: "03",
-  },
-  {
-    step: "04",
-  },
-  {
-    step: "05",
-  },
+  { step: "01" },
+  { step: "02" },
+  { step: "03" },
+  { step: "04" },
+  { step: "05" },
 ];
 
-const faqs = ["calibration", "system", "warranty", "survey"];
+const faqs = ["system", "warranty", "survey"] as const;
 const categories = ["all", "iot", "lab", "maintenance", "water"] as const;
 
-export default function ServicesClient({
-  waNumber,
-}: {
-  waNumber: string | null;
-}) {
+export default function ServicesClient() {
   const t = useTranslations("services.ui");
-  const current = useLocale();
-  const locale = isPublicLocale(current) ? current : "id";
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
@@ -158,10 +130,6 @@ export default function ServicesClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <AnimatedElement type="fade-up" className="grid lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0EA5A0]/15 border border-[#0EA5A0]/30 text-[#14B8A6] text-xs font-semibold uppercase tracking-wider mb-6">
-                <Sparkles size={14} />
-                {t("hero.badge")}
-              </div>
               <h1 className="text-4xl sm:text-5xl font-bold text-heading mb-6 leading-tight">
                 {t("hero.heading")}{" "}
                 <span className="text-teal-700 dark:text-teal-300">{t("hero.highlight")}</span>
@@ -296,9 +264,11 @@ export default function ServicesClient({
                     <p className="mt-3 text-sm sm:text-base leading-relaxed text-body">
                       {t(`items.${service.id}.description`)}
                     </p>
-                    <p className="mt-4 text-xs leading-relaxed text-muted-custom">
-                      {t(`items.${service.id}.target`)}
-                    </p>
+                    {!service.hideTarget && t(`items.${service.id}.target`) && (
+                      <p className="mt-4 text-xs leading-relaxed text-muted-custom">
+                        {t(`items.${service.id}.target`)}
+                      </p>
+                    )}
                     <div className="mt-5">
                       <Link
                         href="/contact"
@@ -310,7 +280,7 @@ export default function ServicesClient({
                     </div>
                   </div>
 
-                  {/* Column 3: 4 Capabilities */}
+                  {/* Column 3: Capabilities */}
                   <div
                     className="lg:pl-8 lg:border-l"
                     style={{ borderColor: "var(--border-subtle)" }}
@@ -319,7 +289,7 @@ export default function ServicesClient({
                       {t("catalogue.features")}
                     </p>
                     <div className="space-y-2.5">
-                      {(["one", "two", "three", "four"] as const).map((key) => (
+                      {service.highlightKeys.map((key) => (
                         <div
                           key={key}
                           className="flex items-baseline gap-3 text-sm leading-relaxed"
@@ -339,69 +309,6 @@ export default function ServicesClient({
               );
             })}
           </AnimatedElement>
-        </div>
-      </section>
-
-      {/* Fulfillment Paths (Production) */}
-      <section className="py-20" style={{ backgroundColor: "var(--bg-primary)" }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <AnimatedElement type="fade-up">
-            <SectionHeading
-              title={t("fulfillment.title")}
-              subtitle={t("fulfillment.description")}
-              align="center"
-            />
-          </AnimatedElement>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
-            {fulfillmentPaths.map((path) => {
-              const Icon = path.icon;
-              return (
-                <AnimatedElement
-                  key={path.key}
-                  type="fade-up"
-                  className="rounded-2xl p-7 border flex flex-col justify-between shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-                >
-                  <div>
-                    <div
-                      className="w-14 h-14 rounded-xl flex items-center justify-center mb-6"
-                      style={{ backgroundColor: `${path.tone}1A`, border: `1px solid ${path.tone}33` }}
-                    >
-                      <Icon size={26} style={{ color: path.tone }} />
-                    </div>
-                    <h3 className="text-lg font-bold mb-3" style={{ color: "var(--text-primary)" }}>
-                      {t(`fulfillment.items.${path.key}.title`)}
-                    </h3>
-                    <p className="text-sm leading-relaxed mb-5" style={{ color: "var(--text-secondary)" }}>
-                      {t(`fulfillment.items.${path.key}.description`)}
-                    </p>
-                    <ul className="space-y-2.5 mb-6">
-                      {["one", "two", "three"].map((key) => (
-                        <li key={key} className="flex items-start gap-2.5 text-sm leading-relaxed">
-                          <CheckCircle2 size={15} className="flex-shrink-0 mt-0.5" style={{ color: path.tone }} />
-                          <span style={{ color: "var(--text-primary)" }}>{t(`fulfillment.items.${path.key}.points.${key}`)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <a
-                    href={
-                      path.cta.external && waNumber
-                        ? `https://wa.me/${waNumber}?text=${encodeURIComponent(t("fulfillment.whatsapp"))}`
-                        : localizeHref(path.cta.href, locale)
-                    }
-                    target={path.cta.external ? "_blank" : undefined}
-                    rel={path.cta.external ? "noopener noreferrer" : undefined}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm text-white hover:opacity-90 transition-opacity"
-                    style={{ backgroundColor: path.tone }}
-                  >
-                    {t(`fulfillment.items.${path.key}.cta`)}
-                    <ArrowRight size={15} />
-                  </a>
-                </AnimatedElement>
-              );
-            })}
-          </div>
         </div>
       </section>
 

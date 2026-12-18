@@ -7,6 +7,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import { ChevronDown, X, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import CustomerAuthButton from "@/components/auth/CustomerAuthButton";
+import StoreChannelMenu from "@/components/store/StoreChannelMenu";
 
 export interface NavItem {
   label: string;
@@ -229,16 +230,13 @@ export default function MobileMenu({
 
           <CustomerAuthButton variant="mobile" onNavigate={onClose} />
 
-          <Link
-            href="/store"
+          <StoreChannelMenu
+            variant="mobile"
             id="mobile-store-btn"
-            onClick={onClose}
-            aria-label={t("marketplace")}
-            className="flex min-h-11 items-center justify-center w-full py-3 text-sm font-semibold text-white rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-            style={{ backgroundColor: "#0B1F3A" }}
-          >
-            {t("marketplace")}
-          </Link>
+            label={t("store")}
+            ariaLabel={t("marketplace")}
+            onSelect={onClose}
+          />
         </div>
       </div>
     </div>
