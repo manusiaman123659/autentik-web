@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "@/i18n/navigation";
@@ -15,7 +15,9 @@ import {
   ExternalLink,
   Factory,
   FileText,
+  FlaskConical,
   GraduationCap,
+  HeartPulse,
   Hospital,
   Landmark,
   ShieldCheck,
@@ -35,7 +37,8 @@ import type { GroupCompany, Partner, PartnerCategory } from "@/types";
 
 type ActiveTab = "brands" | "groups" | "partners";
 
-const PARTNER_PREVIEW_LIMIT = 12;
+const MARQUEE_THRESHOLD = 5;
+const TEXT_PARTNER_PREVIEW_LIMIT = 12;
 
 const CERTIFICATE_KEYS: readonly CertificateCategoryKey[] = [
   "trademark",
@@ -59,6 +62,28 @@ const PARTNER_CATEGORIES: {
   { key: "government", icon: Landmark },
   { key: "healthcare", icon: Hospital },
 ];
+
+function getPartnerIcon(name: string, category: PartnerCategory) {
+  if (/\b(rs|rsud|rsu|rsup|rsia)\b|rumah\s+sakit|hospital/i.test(name)) {
+    return Hospital;
+  }
+  if (/(puskesmas|klinik|balai\s+kesehatan)/i.test(name)) {
+    return HeartPulse;
+  }
+  if (/\b(bpom|bbpom|pom|labkesda|labkes|labling)\b|laboratorium|balai\s+besar|balai\s+pengujian/i.test(name)) {
+    return FlaskConical;
+  }
+  if (/\b(dinkes|dlh|bbws|pdam|dkk|sppg)\b|dinas|kementerian|pemkab|pemkot|pemerintah|gudang\s+farmasi/i.test(name)) {
+    return Landmark;
+  }
+  if (/\b(pt|cv|tbk|corp)\b|indonesia/i.test(name)) {
+    return Building2;
+  }
+  if (category === "healthcare") return HeartPulse;
+  if (category === "government") return Landmark;
+  if (category === "industry") return Building2;
+  return GraduationCap;
+}
 
 function resolveAdminBrandLogo(brand: PublicBrandItem, theme: string): string {
   return theme === "dark"
@@ -99,6 +124,7 @@ export default function Brands({
   const [activeTab, setActiveTab] = useState<ActiveTab>("brands");
   const [activePartnerCategory, setActivePartnerCategory] =
     useState<PartnerCategory>("education");
+  const [isPartnerExpanded, setIsPartnerExpanded] = useState(false);
   const [selectedBrand, setSelectedBrand] = useState<PublicBrandItem | null>(null);
   const [selectedCertCategory, setSelectedCertCategory] =
     useState<CertificateCategoryKey | null>(null);
@@ -130,7 +156,6 @@ export default function Brands({
     setSelectedCertCategory(null);
     setSelectedCertDocId(null);
   };
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
   const partnersByCategory = useMemo(() => {
     const grouped: Record<PartnerCategory, Partner[]> = {
@@ -191,15 +216,22 @@ export default function Brands({
     selectedDynamicBrandCert?.pdfUrl ?? selectedLocalCert?.pdfUrl ?? null;
   const certificateImageUrl = selectedTrademark?.image_url ?? null;
 
-  const activeCategoryMeta =
-    PARTNER_CATEGORIES.find((c) => c.key === activePartnerCategory) ?? PARTNER_CATEGORIES[0];
-  const ActiveCategoryIcon = activeCategoryMeta.icon;
   const activePartnerList = partnersByCategory[activePartnerCategory] ?? [];
-  const isCurrentExpanded = Boolean(expandedCategories[activePartnerCategory]);
-  const visiblePartners = isCurrentExpanded
+  const logoPartnerCount = activePartnerList.filter(
+    (partner) => Boolean(partner.logoUrl?.trim()),
+  ).length;
+  const isLogoDrivenCategory = logoPartnerCount > 0;
+  const visibleTextPartners = isPartnerExpanded
     ? activePartnerList
-    : activePartnerList.slice(0, PARTNER_PREVIEW_LIMIT);
-  const hiddenPartnerCount = activePartnerList.length - visiblePartners.length;
+    : activePartnerList.slice(0, TEXT_PARTNER_PREVIEW_LIMIT);
+  const useGroupMarquee = groups.length > MARQUEE_THRESHOLD;
+  const usePartnerMarquee = isLogoDrivenCategory && activePartnerList.length > MARQUEE_THRESHOLD;
+  const groupMarqueeStyle = {
+    "--marquee-duration": `${Math.max(20, Math.round(groups.length * 3.8))}s`,
+  } as CSSProperties;
+  const partnerMarqueeStyle = {
+    "--marquee-duration": `${Math.max(20, Math.round(activePartnerList.length * 3.8))}s`,
+  } as CSSProperties;
 
   return (
     <section
@@ -296,61 +328,131 @@ export default function Brands({
           </div>
         )}
 
-        {/* Tab 2: Grup Kami */}
-        {activeTab === "groups" && (
+        {/* Tab 2: Grup Kami (Optical sizing logos + clean typographic wordmarks, no generic icons) */}
+        {activeTab === "groups" && groups.length > 0 && (
           <div
             role="tabpanel"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden"
+            style={{ backgroundColor: "var(--bg-card)" }}
           >
-            {groups.map((group) => (
-              <div
-                key={group.id}
-                className="flex items-center gap-3.5 rounded-xl border px-4 py-3.5 transition-colors hover:border-[#0EA5A0]"
-                style={{
-                  backgroundColor: "var(--bg-card)",
-                  borderColor: "var(--border-color)",
-                }}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 p-1.5 overflow-hidden">
-                  {group.logoUrl ? (
-                    <Image
-                      src={group.logoUrl}
-                      alt={group.legalName || group.name}
-                      width={44}
-                      height={44}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <Building2 size={20} className="text-[#0EA5A0]" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className="text-sm font-bold leading-snug"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    {group.legalName || group.name}
-                  </p>
+            {useGroupMarquee ? (
+              <div className="logo-strip-marquee-mask scrollbar-thin">
+                <div className="logo-strip-marquee-track" style={groupMarqueeStyle}>
+                  <div className="flex items-stretch">
+                    {groups.map((group) => {
+                      const displayName = group.legalName || group.name;
+                      return group.logoUrl ? (
+                        <div
+                          key={group.id}
+                          title={displayName}
+                          aria-label={displayName}
+                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                          <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
+                            <Image
+                              src={group.logoUrl}
+                              alt={displayName}
+                              width={220}
+                              height={96}
+                              className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
+                            />
+                          </span>
+                        </div>
+                      ) : (
+                        <div
+                          key={group.id}
+                          title={displayName}
+                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                          <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
+                            {displayName}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="logo-strip-marquee-duplicate flex items-stretch" aria-hidden="true">
+                    {groups.map((group) => {
+                      const displayName = group.legalName || group.name;
+                      return group.logoUrl ? (
+                        <div
+                          key={`dup-${group.id}`}
+                          title={displayName}
+                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                          <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
+                            <Image
+                              src={group.logoUrl}
+                              alt=""
+                              width={220}
+                              height={96}
+                              className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
+                            />
+                          </span>
+                        </div>
+                      ) : (
+                        <div
+                          key={`dup-${group.id}`}
+                          title={displayName}
+                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                          <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
+                            {displayName}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            ))}
+            ) : (
+              <div className="-mr-px -mb-px grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-stretch lg:justify-center">
+                {groups.map((group) => {
+                  const displayName = group.legalName || group.name;
+                  return group.logoUrl ? (
+                    <div
+                      key={group.id}
+                      title={displayName}
+                      aria-label={displayName}
+                      className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                    >
+                      <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
+                        <Image
+                          src={group.logoUrl}
+                          alt={displayName}
+                          width={220}
+                          height={96}
+                          className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
+                        />
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      key={group.id}
+                      title={displayName}
+                      className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                    >
+                      <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
+                        {displayName}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Tab 3: Partner Kami (Compact Category Sub-Tabs + Uniform Responsive Grid) */}
+        {/* Tab 3: Partner Kami (Adaptive Layout: Mode A Logo Marquee/Strip vs Mode B Editorial Typographic Grid) */}
         {activeTab === "partners" && (
           <div
             role="tabpanel"
-            className="rounded-xl border p-4 sm:p-5 space-y-4"
-            style={{
-              backgroundColor: "var(--bg-card)",
-              borderColor: "var(--border-color)",
-            }}
+            className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden"
+            style={{ backgroundColor: "var(--bg-card)" }}
           >
-            {/* Sub-Tab Category Filter Pills */}
+            {/* Clean Single-Border Category Filter Pills */}
             <div
-              className="flex flex-wrap items-center justify-center gap-2 pb-3 border-b"
-              style={{ borderColor: "var(--border-subtle)" }}
+              className="flex flex-wrap items-center justify-center gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800"
               role="tablist"
               aria-label={t("tabPartners")}
             >
@@ -364,29 +466,23 @@ export default function Brands({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => setActivePartnerCategory(key)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] ${
+                    onClick={() => {
+                      setActivePartnerCategory(key);
+                      setIsPartnerExpanded(false);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] ${
                       isSelected
-                        ? "border-[#0EA5A0] bg-[#0EA5A0]/10 text-[#0EA5A0]"
-                        : "hover:border-[#0EA5A0]/60"
+                        ? "border-slate-900 bg-slate-900 text-white dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-300"
+                        : "border-slate-200/80 bg-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
                     }`}
-                    style={
-                      isSelected
-                        ? undefined
-                        : {
-                            backgroundColor: "var(--bg-secondary)",
-                            borderColor: "var(--border-subtle)",
-                            color: "var(--text-primary)",
-                          }
-                    }
                   >
                     <Icon size={14} className="shrink-0" aria-hidden="true" />
                     <span>{t(`partnerCategories.${key}`)}</span>
                     <span
-                      className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                         isSelected
-                          ? "bg-[#0EA5A0] text-white"
-                          : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                          ? "bg-white/15 text-white dark:bg-teal-400/20 dark:text-teal-200"
+                          : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                       }`}
                     >
                       {count}
@@ -396,92 +492,154 @@ export default function Brands({
               })}
             </div>
 
-            {/* Uniform Partner Card Grid (logo-only when logo exists, icon+text otherwise) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-              {visiblePartners.map((partner) =>
-                partner.logoUrl ? (
-                  <div
-                    key={partner.id}
-                    title={partner.name}
-                    aria-label={partner.name}
-                    className="group flex min-h-[60px] items-center justify-center rounded-lg border px-4 py-2 transition-all hover:border-[#0EA5A0]/60"
-                    style={{
-                      backgroundColor: "var(--bg-secondary)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                  >
-                    <Image
-                      src={partner.logoUrl}
-                      alt={partner.name}
-                      width={140}
-                      height={44}
-                      className="h-10 w-auto max-w-[140px] object-contain transition-transform duration-200 group-hover:scale-105"
-                    />
-                  </div>
-                ) : (
-                  <div
-                    key={partner.id}
-                    title={partner.name}
-                    className="flex min-h-[60px] items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors hover:border-[#0EA5A0]/60"
-                    style={{
-                      backgroundColor: "var(--bg-secondary)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                  >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 overflow-hidden">
-                      <ActiveCategoryIcon
-                        size={15}
-                        className="text-[#0EA5A0]"
-                        aria-hidden="true"
-                      />
+            {isLogoDrivenCategory ? (
+              /* Mode A: Logo-driven category — 1-row marquee (> 5) or static strip (<= 5) */
+              usePartnerMarquee ? (
+                <div
+                  key={activePartnerCategory}
+                  className="logo-strip-marquee-mask scrollbar-thin"
+                >
+                  <div className="logo-strip-marquee-track" style={partnerMarqueeStyle}>
+                    <div className="flex items-stretch">
+                      {activePartnerList.map((partner) =>
+                        partner.logoUrl ? (
+                          <div
+                            key={partner.id}
+                            title={partner.name}
+                            aria-label={partner.name}
+                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          >
+                            <Image
+                              src={partner.logoUrl}
+                              alt={partner.name}
+                              width={160}
+                              height={64}
+                              className="h-14 md:h-16 w-auto max-w-[160px] object-contain transition-transform duration-200 group-hover:scale-105"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            key={partner.id}
+                            title={partner.name}
+                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          >
+                            <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
+                              {partner.name}
+                            </span>
+                          </div>
+                        ),
+                      )}
                     </div>
-                    <span
-                      className="min-w-0 text-xs font-medium leading-snug line-clamp-2"
-                      style={{ color: "var(--text-primary)" }}
-                    >
-                      {partner.name}
-                    </span>
+                    <div className="logo-strip-marquee-duplicate flex items-stretch" aria-hidden="true">
+                      {activePartnerList.map((partner) =>
+                        partner.logoUrl ? (
+                          <div
+                            key={`dup-${partner.id}`}
+                            title={partner.name}
+                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          >
+                            <Image
+                              src={partner.logoUrl}
+                              alt=""
+                              width={160}
+                              height={64}
+                              className="h-14 md:h-16 w-auto max-w-[160px] object-contain transition-transform duration-200 group-hover:scale-105"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            key={`dup-${partner.id}`}
+                            title={partner.name}
+                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          >
+                            <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
+                              {partner.name}
+                            </span>
+                          </div>
+                        ),
+                      )}
+                    </div>
                   </div>
-                ),
-              )}
-            </div>
+                </div>
+              ) : (
+                <div
+                  key={activePartnerCategory}
+                  className="-mr-px -mb-px grid grid-cols-2 sm:flex sm:items-stretch sm:justify-center"
+                >
+                  {activePartnerList.map((partner) =>
+                    partner.logoUrl ? (
+                      <div
+                        key={partner.id}
+                        title={partner.name}
+                        aria-label={partner.name}
+                        className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                      >
+                        <Image
+                          src={partner.logoUrl}
+                          alt={partner.name}
+                          width={160}
+                          height={64}
+                          className="h-14 md:h-16 w-auto max-w-[160px] object-contain transition-transform duration-200 group-hover:scale-105"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        key={partner.id}
+                        title={partner.name}
+                        className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                      >
+                        <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
+                          {partner.name}
+                        </span>
+                      </div>
+                    ),
+                  )}
+                </div>
+              )
+            ) : (
+              /* Mode B: Text-based category — calm Editorial Typographic Grid + progressive disclosure */
+              <div key={activePartnerCategory}>
+                <div className="overflow-hidden">
+                  <div className="-mr-px -mb-px grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                    {visibleTextPartners.map((partner) => {
+                      const PartnerIcon = getPartnerIcon(partner.name, activePartnerCategory);
+                      return (
+                        <div
+                          key={partner.id}
+                          className="group flex items-center gap-2.5 border-b border-r border-slate-200/70 dark:border-slate-800/80 px-5 py-3.5 transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                          <PartnerIcon
+                            className="h-4 w-4 shrink-0 stroke-[1.75] text-slate-400 transition-colors group-hover:text-teal-600 dark:text-slate-500 dark:group-hover:text-teal-400"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug">
+                            {partner.name}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            {/* Expand / Collapse Controls */}
-            {activePartnerList.length > PARTNER_PREVIEW_LIMIT && (
-              <div className="flex justify-center pt-1">
-                {hiddenPartnerCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCategories((prev) => ({
-                        ...prev,
-                        [activePartnerCategory]: true,
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-                    style={{ backgroundColor: "#0EA5A0" }}
-                  >
-                    <span>{t("morePartners", { count: hiddenPartnerCount })}</span>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCategories((prev) => ({
-                        ...prev,
-                        [activePartnerCategory]: false,
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors hover:border-[#0EA5A0] cursor-pointer focus-visible:outline-2"
-                    style={{
-                      borderColor: "var(--border-color)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    <span>{t("showLess")}</span>
-                    <ChevronUp size={14} aria-hidden="true" />
-                  </button>
+                {activePartnerList.length > TEXT_PARTNER_PREVIEW_LIMIT && (
+                  <div className="flex justify-center border-t border-slate-200/70 dark:border-slate-800/80 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsPartnerExpanded((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0EA5A0] dark:text-slate-300 dark:hover:text-teal-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
+                    >
+                      <span>
+                        {isPartnerExpanded
+                          ? t("showLess")
+                          : t("morePartners", { count: activePartnerList.length })}
+                      </span>
+                      {isPartnerExpanded ? (
+                        <ChevronUp size={14} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             )}

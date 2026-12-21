@@ -51,8 +51,8 @@
       "government": "Pemerintahan, BPOM, Dinkes & Labkesda",
       "healthcare": "Puskesmas & Rumah Sakit"
     },
-    "morePartners": "+{count} lainnya · Lihat Semua",
-    "showLess": "Tampilkan Lebih Sedikit",
+    "morePartners": "Lihat semua {count} mitra",
+    "showLess": "Tampilkan lebih sedikit",
     "certificatesTitle": "Sertifikat Kami",
     "viewPdf": "Lihat PDF",
     "openInNewTab": "Buka di Tab Baru",

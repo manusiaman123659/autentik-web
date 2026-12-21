@@ -175,6 +175,40 @@
   }
 }
 
+/* ─── Uniform 1-row logo strip marquee (Grup Kami & Partner Kami) ──────────── */
+.logo-strip-marquee-mask {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+
+.logo-strip-marquee-track {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  animation: brand-marquee var(--marquee-duration, 36s) linear infinite;
+  will-change: transform;
+}
+
+.logo-strip-marquee-track:hover,
+.logo-strip-marquee-track:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-strip-marquee-mask {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .logo-strip-marquee-track {
+    animation: none;
+  }
+  .logo-strip-marquee-duplicate {
+    display: none;
+  }
+}
+
 /* ─── GSAP initial states (prevent flash) ──────────────────────────────────── */
 .gsap-fade-up {
   opacity: 0;

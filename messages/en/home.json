@@ -51,8 +51,8 @@
       "government": "Government, BPOM, Health Office & Labkesda",
       "healthcare": "Community Health Centers & Hospitals"
     },
-    "morePartners": "+{count} more · View All",
-    "showLess": "Show Less",
+    "morePartners": "View all {count} partners",
+    "showLess": "Show less",
     "certificatesTitle": "Our Certificates",
     "viewPdf": "View PDF",
     "openInNewTab": "Open in New Tab",

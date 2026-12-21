@@ -51,7 +51,7 @@
       "government": "政府机构、BPOM、卫生局及地方实验室",
       "healthcare": "社区卫生中心与医院"
     },
-    "morePartners": "其余 {count} 家 · 查看全部",
+    "morePartners": "查看全部 {count} 家合作伙伴",
     "showLess": "收起",
     "certificatesTitle": "企业资质证书",
     "viewPdf": "查看 PDF",
