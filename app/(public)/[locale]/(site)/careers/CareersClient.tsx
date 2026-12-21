@@ -13,6 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
+import { InteractiveCard, Reveal, StaggerGroup, StaggerItem, TextReveal } from "@/components/ui/motion";
 import MikaJobCard from "@/components/careers/MikaJobCard";
 import MikaJobFilter from "@/components/careers/MikaJobFilter";
 import MikaPagination from "@/components/careers/MikaPagination";
@@ -153,13 +154,19 @@ export default function CareersClient({
               {t("hero.eyebrow")}
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-heading mb-6 leading-tight">
-              {t("hero.title")}
-            </h1>
+            <TextReveal
+              as="h1"
+              text={t("hero.title")}
+              immediate
+              stagger={0.05}
+              className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-heading mb-6 leading-tight"
+            />
 
-            <p className="text-lg sm:text-xl text-body dark:text-slate-300 leading-relaxed mb-8">
-              {t("hero.description")}
-            </p>
+            <Reveal immediate delay={0.18} y={12}>
+              <p className="text-lg sm:text-xl text-body dark:text-slate-300 leading-relaxed mb-8">
+                {t("hero.description")}
+              </p>
+            </Reveal>
 
             {/* Quick Stats Strip */}
             <div className="flex flex-wrap items-center gap-6 pt-6 border-t border-base">
@@ -206,17 +213,17 @@ export default function CareersClient({
             </AnimatedElement>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <AnimatedElement type="fade-up" delay={0.1}>
-              <div
-                className="p-6 rounded-2xl border transition-all hover:shadow-md h-full flex flex-col justify-between"
+          <StaggerGroup stagger={0.08} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <StaggerItem className="h-full">
+              <InteractiveCard
+                className="p-6 rounded-2xl border h-full flex flex-col justify-between"
                 style={{
                   backgroundColor: "var(--bg-card)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5">
+                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                     <Lightbulb size={24} />
                   </div>
                   <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text-primary)" }}>
@@ -226,19 +233,19 @@ export default function CareersClient({
                     {t("culture.innovationDescription")}
                   </p>
                 </div>
-              </div>
-            </AnimatedElement>
+              </InteractiveCard>
+            </StaggerItem>
 
-            <AnimatedElement type="fade-up" delay={0.2}>
-              <div
-                className="p-6 rounded-2xl border transition-all hover:shadow-md h-full flex flex-col justify-between"
+            <StaggerItem className="h-full">
+              <InteractiveCard
+                className="p-6 rounded-2xl border h-full flex flex-col justify-between"
                 style={{
                   backgroundColor: "var(--bg-card)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5">
+                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                     <Users size={24} />
                   </div>
                   <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text-primary)" }}>
@@ -248,19 +255,19 @@ export default function CareersClient({
                     {t("culture.teamDescription")}
                   </p>
                 </div>
-              </div>
-            </AnimatedElement>
+              </InteractiveCard>
+            </StaggerItem>
 
-            <AnimatedElement type="fade-up" delay={0.3}>
-              <div
-                className="p-6 rounded-2xl border transition-all hover:shadow-md h-full flex flex-col justify-between"
+            <StaggerItem className="h-full">
+              <InteractiveCard
+                className="p-6 rounded-2xl border h-full flex flex-col justify-between"
                 style={{
                   backgroundColor: "var(--bg-card)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5">
+                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                     <TrendingUp size={24} />
                   </div>
                   <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text-primary)" }}>
@@ -270,19 +277,19 @@ export default function CareersClient({
                     {t("culture.careerDescription")}
                   </p>
                 </div>
-              </div>
-            </AnimatedElement>
+              </InteractiveCard>
+            </StaggerItem>
 
-            <AnimatedElement type="fade-up" delay={0.4}>
-              <div
-                className="p-6 rounded-2xl border transition-all hover:shadow-md h-full flex flex-col justify-between"
+            <StaggerItem className="h-full">
+              <InteractiveCard
+                className="p-6 rounded-2xl border h-full flex flex-col justify-between"
                 style={{
                   backgroundColor: "var(--bg-card)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5">
+                  <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-[#0EA5A0] flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                     <HeartHandshake size={24} />
                   </div>
                   <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text-primary)" }}>
@@ -292,9 +299,9 @@ export default function CareersClient({
                     {t("culture.welfareDescription")}
                   </p>
                 </div>
-              </div>
-            </AnimatedElement>
-          </div>
+              </InteractiveCard>
+            </StaggerItem>
+          </StaggerGroup>
         </div>
       </section>
 
@@ -367,11 +374,13 @@ export default function CareersClient({
 
           {/* Jobs Grid or Empty State */}
           {jobs.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerGroup stagger={0.06} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {jobs.map((job) => (
-                <MikaJobCard key={job.id} job={job} />
+                <StaggerItem key={job.id} className="h-full transition-transform duration-300 hover:-translate-y-1">
+                  <MikaJobCard job={job} />
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
           ) : (
             <EmptyState
               icon={Search}
@@ -423,7 +432,7 @@ export default function CareersClient({
                   href={recruitmentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0c8e8a] transition-all shadow-md shadow-teal-600/10 hover:shadow-teal-600/20"
+                  className="btn-primary px-6 py-3.5 rounded-xl text-sm"
                 >
                   <Send size={16} />
                   {t("cta.apply")}
@@ -431,7 +440,7 @@ export default function CareersClient({
               ) : (
                 <Link
                   href="/contact"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0c8e8a] transition-all shadow-md shadow-teal-600/10 hover:shadow-teal-600/20"
+                  className="btn-primary px-6 py-3.5 rounded-xl text-sm"
                 >
                   <Send size={16} />
                   {t("cta.contact")}

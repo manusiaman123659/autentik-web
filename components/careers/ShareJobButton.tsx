@@ -20,11 +20,7 @@ export default function ShareJobButton({ title }: ShareJobButtonProps) {
     <button
       type="button"
       onClick={handleShare}
-      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors hover:bg-[#0EA5A0]/5"
-      style={{
-        borderColor: "var(--border-subtle)",
-        color: "var(--text-secondary)",
-      }}
+      className="btn-secondary px-4 py-2.5 rounded-xl text-sm"
     >
       <Share2 size={14} />
       Bagikan

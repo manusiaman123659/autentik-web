@@ -40,14 +40,14 @@ export default function CtaBanner({ salesNumber }: { salesNumber: string | null 
             <HomeRfqButton
               id="cta-request-quotation"
               label={t("quotation")}
-              className="rounded-md bg-[#0EA5A0] px-7 py-3.5 text-white hover:bg-[#0D9E98] hover:shadow-lg"
+              className="btn-primary rounded-xl px-7 py-3.5"
             />
             <WhatsAppButton
               number={salesNumber}
               label={t("contact")}
               message={t("whatsapp")}
               id="cta-contact-sales"
-              className="rounded-md border-2 border-white/30 bg-transparent px-7 py-3.5 hover:border-white/70 hover:bg-white/10"
+              className="btn-secondary-dark rounded-xl px-7 py-3.5"
             />
           </div>
         </AnimatedElement>

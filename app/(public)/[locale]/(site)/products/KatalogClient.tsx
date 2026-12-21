@@ -23,6 +23,7 @@ import {
   Waves,
 } from "lucide-react";
 import StoreChannelMenu from "@/components/store/StoreChannelMenu";
+import { StaggerGroup, StaggerItem, TextReveal } from "@/components/ui/motion";
 import type { B2BCatalogueView } from "@/lib/public-product-presentation";
 import RfqModal from "@/components/product/RfqModal";
 import EmptyState from "@/components/ui/EmptyState";
@@ -305,9 +306,13 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
           </div>
 
           {/* Headline */}
-          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-heading mb-4 leading-tight">
-            {t("title")}
-          </h1>
+          <TextReveal
+            as="h1"
+            text={t("title")}
+            immediate
+            stagger={0.05}
+            className="text-4xl sm:text-5xl font-extrabold tracking-tight text-heading mb-4 leading-tight"
+          />
 
           {/* Description */}
           <p className="text-body dark:text-slate-200 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed mb-8">
@@ -556,15 +561,21 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
 
             {/* 3-Column Desktop Responsive Product Grid */}
             {paginatedProducts.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              <StaggerGroup
+                key={`${activeBrand}-${sortBy}-${currentPage}`}
+                immediate
+                stagger={0.045}
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
+              >
                 {paginatedProducts.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onRfqClick={(prod) => setRfqProduct(prod)}
-                  />
+                  <StaggerItem key={product.id} y={12}>
+                    <ProductCard
+                      product={product}
+                      onRfqClick={(prod) => setRfqProduct(prod)}
+                    />
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGroup>
             ) : (
               <EmptyState
                 icon={Package}
@@ -650,10 +661,10 @@ function KatalogContent({ products }: { products: B2BCatalogueView[] }) {
           <div className="flex flex-wrap gap-4 justify-center pt-4">
             <Link
               href="/contact"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-[#0EA5A0] hover:bg-[#0D9E98] shadow-lg hover:opacity-95 transition-all"
+              className="group btn-primary px-8 py-4 rounded-xl font-bold"
             >
-              {t("sales")}
-              <ArrowRight size={18} />
+              <span>{t("sales")}</span>
+              <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
             </Link>
             <StoreChannelMenu
               variant="cta"

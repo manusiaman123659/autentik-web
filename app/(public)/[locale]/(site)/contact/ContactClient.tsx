@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createContactSchema, type ContactFormData } from "@/lib/validations/contactSchema";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
+import { Reveal, TextReveal } from "@/components/ui/motion";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
 import HoneypotField from "@/components/ui/HoneypotField";
 import { withHoneypotPayload } from "@/lib/anti-spam";
@@ -187,21 +188,28 @@ export default function ContactClient({
       {/* Header */}
       <section className="pt-16 pb-12" style={{ backgroundColor: "var(--bg-primary)" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <AnimatedElement type="fade-up">
-            <h1 className="text-4xl md:text-5xl font-bold mb-5 max-w-2xl" style={{ color: "var(--text-primary)" }}>
-              {copy("hero.title", t("hero.title"))}
-            </h1>
-            <p className="text-lg leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>
-              {heroDescription}
-            </p>
-          </AnimatedElement>
+          <div>
+            <TextReveal
+              as="h1"
+              text={copy("hero.title", t("hero.title"))}
+              immediate
+              stagger={0.045}
+              className="text-4xl md:text-5xl font-bold mb-5 max-w-2xl"
+              style={{ color: "var(--text-primary)" }}
+            />
+            <Reveal immediate delay={0.14} y={10} duration={0.42}>
+              <p className="text-lg leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>
+                {heroDescription}
+              </p>
+            </Reveal>
+          </div>
         </div>
       </section>
 
       {/* Form + Info */}
       <section className="py-12 bg-slate-50 dark:bg-slate-900 transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <AnimatedElement type="stagger" className="grid lg:grid-cols-5 gap-8">
+          <Reveal immediate delay={0.18} y={14} duration={0.44} className="grid lg:grid-cols-5 gap-8">
             {/* Inquiry Form - takes 3/5 */}
             <div className="lg:col-span-3">
               <div className="rounded-2xl border shadow-sm p-8 bg-white dark:bg-slate-800/95 border-slate-200 dark:border-slate-700/80 transition-colors duration-300">
@@ -367,8 +375,7 @@ export default function ContactClient({
                       type="submit"
                       id="contact-submit"
                       disabled={submitStatus === "loading"}
-                      className="w-full sm:w-auto inline-flex items-center gap-2 px-8 py-3.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90 hover:shadow-md disabled:opacity-50"
-                      style={{ backgroundColor: "#0EA5A0" }}
+                      className="w-full sm:w-auto btn-primary px-8 py-3.5 rounded-xl text-sm disabled:opacity-50"
                     >
                       {submitStatus === "loading"
                         ? t("form.loading")
@@ -436,7 +443,7 @@ export default function ContactClient({
                 </div>
               </div>
             </div>
-          </AnimatedElement>
+          </Reveal>
         </div>
       </section>
 
@@ -527,7 +534,7 @@ export default function ContactClient({
             <Link
               href="/contact"
               id="contact-cta-schedule"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-md font-semibold text-white border-2 border-white/30 hover:border-white/70 hover:bg-white/10 transition-all"
+              className="btn-secondary-dark px-6 py-3 rounded-xl text-sm"
             >
               <Calendar size={16} />
               {copy("cta.schedule", t("cta.schedule"))}
@@ -535,7 +542,7 @@ export default function ContactClient({
             <Link
               href="/store"
               id="contact-cta-catalog"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-md font-semibold text-white border-2 border-white/30 hover:border-white/70 hover:bg-white/10 transition-all"
+              className="btn-secondary-dark px-6 py-3 rounded-xl text-sm"
             >
               <BookOpen size={16} />
               {copy("cta.catalogue", t("cta.catalogue"))}

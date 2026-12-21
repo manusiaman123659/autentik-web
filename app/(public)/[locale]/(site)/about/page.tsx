@@ -16,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
+import { InteractiveCard, Reveal, ScaleIn, StaggerGroup, StaggerItem, TextReveal } from "@/components/ui/motion";
 import CompanyProfileViewer, {
   type ComproManifestProp,
 } from "@/components/ui/CompanyProfileViewer";
@@ -163,8 +164,8 @@ export default async function AboutPage() {
 
         <div className="max-w-7xl mx-auto px-6 lg:px-16 relative z-10">
           {/* Hero Header */}
-          <AnimatedElement type="fade-up" className="text-center mb-16">
-            <div className="mb-7 flex justify-center">
+          <div className="text-center mb-16">
+            <ScaleIn immediate className="mb-7 flex justify-center">
               <Image
                 src="/images/logo_aka/logo-autentik-transparent.png"
                 alt={common("logo")}
@@ -173,21 +174,30 @@ export default async function AboutPage() {
                 priority
                 className="h-24 w-24 md:h-28 md:w-28 object-contain transition-transform duration-500 hover:scale-105 dark:drop-shadow-[0_0_16px_rgba(255,255,255,0.16)]"
               />
-            </div>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-heading mb-5 leading-tight">
-              {t("about.heading")}{" "}
-              <span className="text-[#0EA5A0]">{t("about.highlight")}</span>
-            </h1>
-            <p className="text-lg md:text-xl text-body dark:text-slate-300 leading-relaxed max-w-3xl mx-auto">
-              {t("about.introduction")}
-            </p>
-          </AnimatedElement>
+            </ScaleIn>
+            <TextReveal
+              as="h1"
+              text={t("about.heading")}
+              highlight={t("about.highlight")}
+              highlightClassName="text-[#0EA5A0]"
+              underlineHighlight
+              immediate
+              delay={0.1}
+              stagger={0.055}
+              className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-heading mb-5 leading-tight"
+            />
+            <Reveal immediate delay={0.28} y={14}>
+              <p className="text-lg md:text-xl text-body dark:text-slate-300 leading-relaxed max-w-3xl mx-auto">
+                {t("about.introduction")}
+              </p>
+            </Reveal>
+          </div>
 
           {/* Visi & Misi Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+          <StaggerGroup stagger={0.1} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
             {/* VISI */}
-            <AnimatedElement type="fade-up">
-              <div className="p-8 md:p-10 rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-sm border border-base dark:border-white/10 dark:hover:bg-white/10 transition-all duration-300 h-full flex flex-col justify-between">
+            <StaggerItem className="h-full">
+              <InteractiveCard className="p-8 md:p-10 rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-sm border border-base dark:border-white/10 h-full flex flex-col justify-between">
                 <div>
                   <h2 className="text-2xl font-bold mb-6 flex items-center gap-3 border-b border-white/10 pb-4">
                     <span className="text-[#0EA5A0] font-black italic text-3xl">I.</span>
@@ -197,29 +207,31 @@ export default async function AboutPage() {
                     {t("about.vision")}
                   </p>
                 </div>
-              </div>
-            </AnimatedElement>
+              </InteractiveCard>
+            </StaggerItem>
 
             {/* MISI */}
-            <AnimatedElement type="fade-up">
-              <div className="p-8 md:p-10 rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-sm border border-base dark:border-white/10 dark:hover:bg-white/10 transition-all duration-300 h-full flex flex-col justify-between">
+            <StaggerItem className="h-full">
+              <InteractiveCard className="p-8 md:p-10 rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-sm border border-base dark:border-white/10 h-full flex flex-col justify-between">
                 <div>
                   <h2 className="text-2xl font-bold mb-6 flex items-center gap-3 border-b border-white/10 pb-4">
                     <span className="text-[#0EA5A0] font-black italic text-3xl">II.</span>
                     <span className="text-heading">{t("about.missionTitle")}</span>
                   </h2>
-                  <ul className="space-y-4 font-medium list-none">
+                  <StaggerGroup stagger={0.06} className="space-y-4 font-medium">
                     {missionPoints.map((point) => (
-                      <li key={point.number} className="relative pl-5">
-                        <span className="absolute left-0 top-2 w-2 h-2 rounded-full bg-[#0EA5A0]" />
-                        <span className="text-heading">{t(`about.mission.${point.key}`)}</span>
-                      </li>
+                      <StaggerItem key={point.number} y={10}>
+                        <div className="relative pl-5">
+                          <span className="absolute left-0 top-2 w-2 h-2 rounded-full bg-[#0EA5A0]" />
+                          <span className="text-heading">{t(`about.mission.${point.key}`)}</span>
+                        </div>
+                      </StaggerItem>
                     ))}
-                  </ul>
+                  </StaggerGroup>
                 </div>
-              </div>
-            </AnimatedElement>
-          </div>
+              </InteractiveCard>
+            </StaggerItem>
+          </StaggerGroup>
         </div>
       </section>
 
@@ -244,31 +256,35 @@ export default async function AboutPage() {
           </AnimatedElement>
 
           {/* 5 Cards Grid */}
-          <AnimatedElement type="stagger" className="flex flex-wrap justify-center gap-6 lg:gap-8">
+          <StaggerGroup stagger={0.08} className="flex flex-wrap justify-center gap-6 lg:gap-8">
             {firstValues.map((val) => (
-              <div
+              <StaggerItem
                 key={val.letter}
-                className="w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-22px)] p-8 md:p-10 rounded-3xl border hover:-translate-y-2 hover:shadow-xl transition-all duration-300 group"
-                style={{
-                  backgroundColor: "var(--bg-card)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-22px)]"
               >
-                <div className="text-6xl font-black text-slate-300 dark:text-slate-700 group-hover:text-[#0EA5A0] dark:group-hover:text-[#0EA5A0] transition-colors mb-6">
-                  {val.letter}
-                </div>
-                <h3
-                  className="text-xl md:text-2xl font-bold mb-3"
-                  style={{ color: "var(--text-primary)" }}
+                <InteractiveCard
+                  className="h-full p-8 md:p-10 rounded-3xl border"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    borderColor: "var(--border-subtle)",
+                  }}
                 >
-                  {val.title}
-                </h3>
-                <p className="font-light leading-relaxed text-sm sm:text-base" style={{ color: "var(--text-secondary)" }}>
-                  {t(`about.values.${val.letter}.description`)}
-                </p>
-              </div>
+                  <div className="text-6xl font-black text-slate-300 dark:text-slate-700 group-hover:text-[#0EA5A0] dark:group-hover:text-[#0EA5A0] transition-colors mb-6">
+                    {val.letter}
+                  </div>
+                  <h3
+                    className="text-xl md:text-2xl font-bold mb-3"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    {val.title}
+                  </h3>
+                  <p className="font-light leading-relaxed text-sm sm:text-base" style={{ color: "var(--text-secondary)" }}>
+                    {t(`about.values.${val.letter}.description`)}
+                  </p>
+                </InteractiveCard>
+              </StaggerItem>
             ))}
-          </AnimatedElement>
+          </StaggerGroup>
         </div>
       </section>
 
@@ -449,21 +465,20 @@ export default async function AboutPage() {
               <p className="text-sm font-light leading-relaxed mb-8 flex-1" style={{ color: "var(--text-secondary)" }}>
                 {t("industryCta.description")}
               </p>
-              <div className="flex flex-wrap gap-3">
+              <div className="mt-auto flex flex-wrap items-center gap-3">
                 <Link
                   href="/contact"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-white transition-all shadow-lg hover:opacity-90"
-                  style={{ backgroundColor: "#0EA5A0" }}
+                  className="group btn-primary px-6 py-3 rounded-xl text-sm"
                 >
-                  {t("industryCta.sales")}
-                  <ArrowRight size={16} />
+                  <span>{t("industryCta.sales")}</span>
+                  <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/products"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold border transition-all"
-                  style={{ color: "var(--text-primary)", borderColor: "var(--border-subtle)" }}
+                  className="group btn-secondary px-5 py-3 rounded-xl text-sm"
                 >
-                  {t("industryCta.products")}
+                  <span>{t("industryCta.products")}</span>
+                  <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -487,14 +502,13 @@ export default async function AboutPage() {
               <p className="text-sm font-light leading-relaxed mb-8 flex-1" style={{ color: "var(--text-secondary)" }}>
                 {t("careerCta.description")}
               </p>
-              <div>
+              <div className="mt-auto">
                 <Link
                   href="/careers"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-white transition-all shadow-lg hover:opacity-90"
-                  style={{ backgroundColor: "#0EA5A0" }}
+                  className="group btn-primary px-6 py-3 rounded-xl text-sm"
                 >
-                  {t("careerCta.view")}
-                  <ArrowRight size={16} />
+                  <span>{t("careerCta.view")}</span>
+                  <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
               </div>
             </div>

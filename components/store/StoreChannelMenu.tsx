@@ -308,12 +308,11 @@ export default function StoreChannelMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center gap-2 px-7 py-4 rounded-xl font-bold border transition-colors shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+        className={`btn-secondary px-7 py-4 rounded-xl font-bold ${
           open
-            ? "border-teal-600 bg-teal-50/50 dark:border-teal-400/70 dark:bg-teal-500/10"
-            : "border-slate-200/80 bg-[var(--bg-card)] hover:border-teal-600/70 dark:border-slate-700/80 dark:hover:border-teal-400/60"
+            ? "!border-teal-600 !bg-teal-50/70 !text-teal-700 dark:!border-teal-400/70 dark:!bg-teal-500/15 dark:!text-teal-300"
+            : ""
         }`}
-        style={{ color: "var(--text-primary)" }}
       >
         <Store size={18} className="text-[#0EA5A0]" aria-hidden="true" />
         <span>{label}</span>

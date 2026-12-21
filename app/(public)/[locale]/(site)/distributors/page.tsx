@@ -4,7 +4,7 @@ import { isPublicLocale } from "@/i18n/locales";
 import { publicMetadata } from "@/i18n/metadata";
 import Image from "next/image";
 import { Building2, Globe2, Mail, MapPin, Network, Phone, UserRound } from "lucide-react";
-import AnimatedElement from "@/components/ui/ScrollAnimations";
+import { InteractiveCard, Reveal, StaggerGroup, StaggerItem, TextReveal } from "@/components/ui/motion";
 import { listPublicDistributionEntities } from "@/lib/public-data";
 import type { DistributionEntity } from "@/types";
 
@@ -34,10 +34,11 @@ async function DistributionCard({
     .join(", ");
 
   return (
-    <article
-      className="grid gap-5 rounded-2xl border p-5 sm:grid-cols-[112px_1fr] sm:p-6"
+    <InteractiveCard
+      className="rounded-2xl border p-5 sm:p-6"
       style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
     >
+      <article className="grid gap-5 sm:grid-cols-[112px_1fr]">
       <div className="flex h-24 items-center justify-center rounded-xl border bg-white p-3" style={{ borderColor: "var(--border-subtle)" }}>
         {entity.logoUrl ? (
           <Image src={entity.logoUrl} alt={entity.name} width={120} height={72} className="max-h-16 w-auto object-contain" />
@@ -74,7 +75,8 @@ async function DistributionCard({
           </div>
         )}
       </div>
-    </article>
+      </article>
+    </InteractiveCard>
   );
 }
 
@@ -107,22 +109,28 @@ export default async function DistributorsPage() {
         <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "40px 40px" }} />
         <div className="relative mx-auto max-w-7xl">
           <div className="mb-5 flex items-center gap-3 text-[#14B8A6]"><Network size={22} /><span className="text-xs font-bold uppercase tracking-[0.22em]">{t("hero.eyebrow")}</span></div>
-          <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">{t("hero.title")}</h1>
-          <p className="mt-6 max-w-2xl text-base leading-relaxed text-body dark:text-slate-300 sm:text-lg">{t("hero.description")}</p>
+          <TextReveal as="h1" text={t("hero.title")} immediate stagger={0.05} className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl" />
+          <Reveal immediate delay={0.18} y={12}>
+            <p className="mt-6 max-w-2xl text-base leading-relaxed text-body dark:text-slate-300 sm:text-lg">{t("hero.description")}</p>
+          </Reveal>
         </div>
       </section>
 
       {groupDistribution.length > 0 && (
         <section className="px-4 py-20 sm:px-6 lg:px-8" style={{ backgroundColor: "var(--bg-secondary)" }}>
           <div className="mx-auto max-w-7xl">
-            <AnimatedElement type="fade-up" className="mb-10 max-w-2xl">
+            <Reveal className="mb-10 max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0EA5A0]">{t("group.eyebrow")}</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight" style={{ color: "var(--text-primary)" }}>{t("group.title")}</h2>
               <p className="mt-4 leading-relaxed" style={{ color: "var(--text-secondary)" }}>{t("group.description")}</p>
-            </AnimatedElement>
-            <AnimatedElement type="stagger" className="grid gap-5 lg:grid-cols-2">
-              {groupDistribution.map((entity) => <DistributionCard key={entity.id} entity={entity} />)}
-            </AnimatedElement>
+            </Reveal>
+            <StaggerGroup stagger={0.05} className="grid gap-5 lg:grid-cols-2">
+              {groupDistribution.map((entity) => (
+                <StaggerItem key={entity.id}>
+                  <DistributionCard entity={entity} />
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
           </div>
         </section>
       )}
@@ -138,14 +146,14 @@ export default async function DistributorsPage() {
             {[...regional.entries()].map(([key, group]) => (
               <section key={key} className="mb-12 last:mb-0">
                 <div className="mb-5 flex items-center gap-2"><MapPin size={18} className="text-[#0EA5A0]" /><h3 className="text-xl font-bold" style={{ color: "var(--text-primary)" }}>{group.label}</h3></div>
-                <div className="grid gap-5 lg:grid-cols-2">{group.entities.map((entity) => <DistributionCard key={entity.id} entity={entity} parentName={entity.parentId ? entityNames.get(entity.parentId) : undefined} headingLevel="h4" />)}</div>
+                <StaggerGroup stagger={0.05} className="grid gap-5 lg:grid-cols-2">{group.entities.map((entity) => <StaggerItem key={entity.id}><DistributionCard entity={entity} parentName={entity.parentId ? entityNames.get(entity.parentId) : undefined} headingLevel="h4" /></StaggerItem>)}</StaggerGroup>
               </section>
             ))}
 
             {ungrouped.length > 0 && (
               <section>
                 <h3 className="mb-5 text-xl font-bold" style={{ color: "var(--text-primary)" }}>{t("directory.ungrouped")}</h3>
-                <div className="grid gap-5 lg:grid-cols-2">{ungrouped.map((entity) => <DistributionCard key={entity.id} entity={entity} parentName={entity.parentId ? entityNames.get(entity.parentId) : undefined} headingLevel="h4" />)}</div>
+                <StaggerGroup stagger={0.05} className="grid gap-5 lg:grid-cols-2">{ungrouped.map((entity) => <StaggerItem key={entity.id}><DistributionCard entity={entity} parentName={entity.parentId ? entityNames.get(entity.parentId) : undefined} headingLevel="h4" /></StaggerItem>)}</StaggerGroup>
               </section>
             )}
           </div>
