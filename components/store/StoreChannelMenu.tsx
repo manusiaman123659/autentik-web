@@ -2,15 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import Link from "@/i18n/navigation";
 import {
   ArrowRight,
   ChevronDown,
   ExternalLink,
-  ShoppingBag,
   Store,
 } from "lucide-react";
 import { MARKETPLACE_CHANNELS } from "@/lib/data/marketplace-channels";
+
+const CHANNEL_ICONS = {
+  shopee: "/images/shopee-icon.png",
+  tokopedia: "/images/tokopedia-icon.png",
+  website: "/images/logo_aka/logo-autentik-transparent.png",
+} as const;
+
+const ICON_BADGE_CLASS =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg p-1.5 border bg-slate-50 border-slate-200/80 transition-colors group-hover:bg-white group-hover:border-slate-300/80 dark:bg-slate-100/95 dark:border-white/15 dark:group-hover:bg-white";
 
 interface StoreChannelMenuProps {
   variant: "navbar" | "mobile" | "cta";
@@ -67,14 +76,20 @@ export default function StoreChannelMenu({
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleChoose}
-          className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-orange-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+          className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400">
-              <ShoppingBag size={16} aria-hidden="true" />
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={ICON_BADGE_CLASS}>
+              <Image
+                src={CHANNEL_ICONS.shopee}
+                alt=""
+                width={24}
+                height={24}
+                className="h-5 w-5 object-contain"
+              />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+              <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>
                 {t("shopee")}
               </p>
               <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
@@ -82,20 +97,30 @@ export default function StoreChannelMenu({
               </p>
             </div>
           </div>
-          <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+          <ExternalLink
+            size={14}
+            className="shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:group-hover:text-slate-200"
+            aria-hidden="true"
+          />
         </a>
       ) : (
         <div
           role="menuitem"
           aria-disabled="true"
-          className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 opacity-60 cursor-not-allowed select-none"
+          className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 opacity-60 cursor-not-allowed select-none"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
-              <ShoppingBag size={16} aria-hidden="true" />
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={ICON_BADGE_CLASS}>
+              <Image
+                src={CHANNEL_ICONS.shopee}
+                alt=""
+                width={24}
+                height={24}
+                className="h-5 w-5 object-contain"
+              />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+              <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>
                 {t("shopee")}
               </p>
               <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
@@ -116,14 +141,20 @@ export default function StoreChannelMenu({
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleChoose}
-        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+        className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <ShoppingBag size={16} aria-hidden="true" />
+        <div className="flex items-center gap-3 min-w-0">
+          <span className={ICON_BADGE_CLASS}>
+            <Image
+              src={CHANNEL_ICONS.tokopedia}
+              alt=""
+              width={24}
+              height={24}
+              className="h-5 w-5 object-contain"
+            />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>
               {t("tokopedia")}
             </p>
             <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
@@ -131,7 +162,11 @@ export default function StoreChannelMenu({
             </p>
           </div>
         </div>
-        <ExternalLink size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+        <ExternalLink
+          size={14}
+          className="shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:group-hover:text-slate-200"
+          aria-hidden="true"
+        />
       </a>
 
       {/* 3. Website (/store) */}
@@ -139,14 +174,20 @@ export default function StoreChannelMenu({
         role="menuitem"
         href="/store"
         onClick={handleChoose}
-        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#0EA5A0]/10 focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+        className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0EA5A0]/15 text-[#0EA5A0]">
-            <Store size={16} aria-hidden="true" />
+        <div className="flex items-center gap-3 min-w-0">
+          <span className={ICON_BADGE_CLASS}>
+            <Image
+              src={CHANNEL_ICONS.website}
+              alt=""
+              width={24}
+              height={24}
+              className="h-5 w-5 object-contain"
+            />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>
               {t("website")}
             </p>
             <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
@@ -154,7 +195,11 @@ export default function StoreChannelMenu({
             </p>
           </div>
         </div>
-        <ArrowRight size={14} className="shrink-0 text-[#0EA5A0]" aria-hidden="true" />
+        <ArrowRight
+          size={14}
+          className="shrink-0 text-[#0EA5A0] transition-transform duration-150 group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
       </Link>
     </div>
   );
@@ -169,8 +214,11 @@ export default function StoreChannelMenu({
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((prev) => !prev)}
-          className="flex min-h-11 items-center justify-center gap-2 w-full py-3 px-4 text-sm font-semibold text-white rounded-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-          style={{ backgroundColor: "#0B1F3A" }}
+          className={`flex min-h-11 items-center justify-center gap-2 w-full py-3 px-4 text-sm font-semibold text-white rounded-sm border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+            open
+              ? "bg-[#0e2a4d] border-white/15"
+              : "bg-[#0B1F3A] border-transparent hover:bg-[#0e2a4d]"
+          }`}
         >
           <span>{label}</span>
           <ChevronDown
@@ -191,7 +239,7 @@ export default function StoreChannelMenu({
             }}
           >
             <p
-              className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
+              className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
               style={{ color: "var(--text-secondary)" }}
             >
               {t("choose")}
@@ -213,8 +261,11 @@ export default function StoreChannelMenu({
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((prev) => !prev)}
-          className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-sm px-4 py-2 text-sm font-semibold text-white transition-[opacity,box-shadow] duration-200 hover:opacity-90 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-          style={{ backgroundColor: "#0B1F3A" }}
+          className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-sm border px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+            open
+              ? "bg-[#0e2a4d] border-white/15 shadow-sm"
+              : "bg-[#0B1F3A] border-transparent hover:bg-[#0e2a4d]"
+          }`}
         >
           <span>{label}</span>
           <ChevronDown
@@ -235,7 +286,7 @@ export default function StoreChannelMenu({
             }}
           >
             <p
-              className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
+              className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
               style={{ color: "var(--text-secondary)" }}
             >
               {t("choose")}
@@ -257,12 +308,12 @@ export default function StoreChannelMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-7 py-4 rounded-xl font-bold border transition-all shadow-sm hover:border-[#0EA5A0] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
-        style={{
-          backgroundColor: "var(--bg-card)",
-          borderColor: open ? "#0EA5A0" : "var(--border-subtle)",
-          color: "var(--text-primary)",
-        }}
+        className={`inline-flex items-center gap-2 px-7 py-4 rounded-xl font-bold border transition-colors shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+          open
+            ? "border-teal-600 bg-teal-50/50 dark:border-teal-400/70 dark:bg-teal-500/10"
+            : "border-slate-200/80 bg-[var(--bg-card)] hover:border-teal-600/70 dark:border-slate-700/80 dark:hover:border-teal-400/60"
+        }`}
+        style={{ color: "var(--text-primary)" }}
       >
         <Store size={18} className="text-[#0EA5A0]" aria-hidden="true" />
         <span>{label}</span>
@@ -284,7 +335,7 @@ export default function StoreChannelMenu({
           }}
         >
           <p
-            className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
+            className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider"
             style={{ color: "var(--text-secondary)" }}
           >
             {t("choose")}
