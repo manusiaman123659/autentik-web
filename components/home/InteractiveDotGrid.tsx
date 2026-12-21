@@ -22,12 +22,15 @@ interface CursorParticle {
   alphaScale: number;
 }
 
-const LIGHT_RGB: [number, number, number] = [37, 99, 235]; // #2563EB (Biru)
+const LIGHT_RGB: [number, number, number] = [29, 78, 216]; // #1D4ED8 (Biru tegas di atas putih)
 const DARK_RGB: [number, number, number] = [255, 255, 255]; // #FFFFFF (Putih)
 
 const SPACING = 30;
-const BASE_DOT_RADIUS = 1.25;
-const ACTIVE_DOT_BOOST = 1.1;
+const BASE_DOT_RADIUS = 1.5;
+const ACTIVE_DOT_BOOST = 1.2;
+const LIGHT_IDLE_ALPHA = 0.42;
+const DARK_IDLE_ALPHA = 0.34;
+const ACTIVE_ALPHA = 0.95;
 const INFLUENCE_RADIUS = 120;
 const MAX_DISPLACEMENT = 10;
 const LERP_FACTOR = 0.14;
@@ -60,7 +63,7 @@ export default function InteractiveDotGrid({
 
     const isStaticMode = () => reducedMotionQuery.matches;
 
-    const isDarkTheme = () => themeRef.current === "dark";
+    const isDarkTheme = () => document.documentElement.classList.contains("dark");
 
     let dots: GridDot[] = [];
     let cursorParticles: CursorParticle[] = [];
@@ -104,7 +107,7 @@ export default function InteractiveDotGrid({
     const drawStatic = () => {
       const dark = isDarkTheme();
       const rgb = dark ? DARK_RGB : LIGHT_RGB;
-      const idleAlpha = 0.28;
+      const idleAlpha = dark ? DARK_IDLE_ALPHA : LIGHT_IDLE_ALPHA;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -164,8 +167,8 @@ export default function InteractiveDotGrid({
 
       const dark = isDarkTheme();
       const rgb = dark ? DARK_RGB : LIGHT_RGB;
-      const idleAlpha = 0.28;
-      const activeAlpha = 0.92;
+      const idleAlpha = dark ? DARK_IDLE_ALPHA : LIGHT_IDLE_ALPHA;
+      const activeAlpha = ACTIVE_ALPHA;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -320,7 +323,7 @@ export default function InteractiveDotGrid({
 
     const resizeObserver = new ResizeObserver(() => {
       buildGrid();
-      scheduleRender();
+      forceRedraw();
     });
     resizeObserver.observe(container);
 
@@ -371,7 +374,7 @@ export default function InteractiveDotGrid({
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full"
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
     />
   );
 }

@@ -51,7 +51,7 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
     <section
       ref={sectionRef}
       aria-label={t("portfolioLabel")}
-      className="relative overflow-hidden border-b border-base bg-white dark:bg-[#0B1F3A] pt-20 pb-8 sm:pt-24 sm:pb-10"
+      className="relative isolate overflow-hidden border-b border-base bg-white dark:bg-[#0B1F3A] pt-20 pb-8 sm:pt-24 sm:pb-10"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -129,11 +129,10 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
                   } ${absOffset === 2 ? "hidden md:block" : ""}`}
               >
                 <div
-                  className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border transition-shadow duration-300 ${
-                    isCenter
-                      ? "border-[#0EA5A0] dark:border-teal-500/40 shadow-2xl dark:shadow-black/50"
-                      : "border-slate-200 dark:border-white/10 shadow-xl dark:shadow-black/40"
-                  }`}
+                  className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border transition-shadow duration-300 ${isCenter
+                    ? "border-[#0EA5A0] dark:border-teal-500/40 shadow-2xl dark:shadow-black/50"
+                    : "border-slate-200 dark:border-white/10 shadow-xl dark:shadow-black/40"
+                    }`}
                   style={{
                     backgroundColor: "var(--bg-card)",
                   }}
@@ -158,9 +157,8 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
                         alt={slide.productName}
                         fill
                         sizes="(max-width: 640px) 250px, 300px"
-                        className={`relative z-10 object-contain p-5 transition-transform duration-700 ${
-                          isCenter ? "scale-100" : "scale-95"
-                        }`}
+                        className={`relative z-10 object-contain p-5 transition-transform duration-700 ${isCenter ? "scale-100" : "scale-95"
+                          }`}
                         loading={isCenter ? "eager" : "lazy"}
                       />
                     ) : (
@@ -176,15 +174,17 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
                     )}
                   </div>
 
-                  {/* Compact Footer (~27% height): Product Name + CTA */}
+                  {/* Compact Footer (~27% height): Brand Name + CTA */}
                   <div
                     className="shrink-0 px-4 py-4 text-center"
                     style={{
                       background: "linear-gradient(180deg, #0B1F3A 0%, #0E2A4D 100%)",
                     }}
                   >
-                    <h2 className="text-base sm:text-lg font-bold text-white leading-snug line-clamp-1">
-                      {slide.productName}
+                    <h2 className="text-base sm:text-lg font-bold tracking-wider text-white leading-snug line-clamp-1">
+                      {slide.isCompanyFallback
+                        ? slide.productName
+                        : (slide.badge || slide.productName).toUpperCase()}
                     </h2>
                     <div className="mt-2.5 flex justify-center">
                       <Link
