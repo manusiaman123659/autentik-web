@@ -6,7 +6,7 @@
     "defaultOgDescription": "PT Autentik Karya Analitika — 依托物联网技术提供工业产品解决方案，支持印度尼西亚本土制造产品的发展。"
   },
   "about": {
-    "heading": "打造智能解决方案", "highlight": "与可持续自动化",
+    "heading": "Smart Technology", "highlight": "is Yours",
     "introduction": "PT Autentik Karya Analitika 是一家智能技术企业，致力于为印度尼西亚各地的实验室、制造企业及工作场所提供集成式工业自动化与物联网解决方案。",
     "visionTitle": "愿景", "vision": "成为应用智能技术、助力更美好生活的领先企业。", "missionTitle": "使命",
     "mission": {
@@ -34,8 +34,6 @@
   },
   "profile": { "badge": "公司简介", "title": "公司简介与官方文档", "description": "浏览公司简介，进一步了解我们的愿景、使命、产品与服务。", "format": "交互式文档", "pdfAvailable": "提供 PDF 文档", "pages": "{count} 页", "research": "研发与合作" },
   "team": { "title": "我们的团队", "description": "推动 PT Autentik Karya Analitika 创新与服务的专业团队。", "previous": "上一项", "next": "下一项" },
-  "groups": { "title": "我们的集团", "description": "构成 Autentik 生态系统重要组成部分的关联企业。" },
-  "partners": { "title": "我们的合作伙伴", "description": "与技术领域领先企业及教育机构开展战略合作。" },
   "industryCta": { "title": "工业合作与采购", "description": "与我们的专业团队沟通实验室仪器、家具、校准及集成技术解决方案需求。", "sales": "联系销售团队", "products": "产品目录" },
   "careerCta": { "title": "招聘与实习", "description": "加入我们的团队，共同开发物联网技术与工业自动化。", "view": "查看现有职位" },
   "footer": { "description": "通过智能物联网集成提供工业技术解决方案。", "location": "Semarang，印度尼西亚中爪哇省", "rights": "版权所有。", "email": "电子邮箱" }

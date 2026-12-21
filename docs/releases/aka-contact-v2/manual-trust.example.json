@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "repository": "Magang-Tekan/Autentik-Company-Profile-V2",
+  "projectId": "",
+  "operatorId": "",
+  "machineId": "",
+  "credentialEpoch": "",
+  "credentialsFile": "",
+  "backupRoot": "",
+  "journalRoot": "",
+  "retirementFile": "",
+  "retirementSignatureFile": "",
+  "retirementSignerId": "",
+  "maxAuthorizationSeconds": 3600,
+  "maxBackupAgeSeconds": 86400,
+  "permittedNonPrivilegedCiSecrets": [],
+  "permittedNonPrivilegedCiVariables": [],
+  "permittedReadOnlyDeployKeyIds": [],
+  "ciPolicy": {
+    "schemaVersion": 1,
+    "strategy": "individual-workflows",
+    "defaultBranch": "main",
+    "retiredWorkflows": [
+      { "id": 397203042, "path": ".github/workflows/deploy.yml" }
+    ],
+    "approvedNonProductionWorkflows": []
+  },
+  "runtimeSha256": {
+    "manual-release-bootstrap.cjs": "",
+    "manual-contact-release.cjs": "",
+    "contact-release-guard.cjs": ""
+  },
+  "tools": {
+    "git": { "path": "", "sha256": "" },
+    "gh": { "path": "", "sha256": "" },
+    "psql": { "path": "", "sha256": "" },
+    "supabase": { "path": "", "sha256": "" },
+    "ssh": { "path": "", "sha256": "" }
+  },
+  "signers": {},
+  "vps": { "host": "", "user": "", "port": 22 }
+}

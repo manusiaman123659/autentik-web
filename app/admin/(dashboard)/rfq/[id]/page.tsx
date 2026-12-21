@@ -1,26 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Mail, Phone, Building2, Package, Calendar, MessageSquare, MapPin } from "lucide-react";
-import { listRfq } from "@/lib/admin-data";
+import type { RfqRow } from "@/lib/admin-data";
+import { readAdminListDetail } from "@/lib/admin-list-data";
+import { adminListReturnHref } from "@/lib/admin-list";
 import { PageHeader, Card, Badge, formatDateTime } from "@/components/admin/ui";
 import RfqDetailClient from "@/components/admin/RfqDetailClient";
 import PrintRfqDocument from "@/components/admin/PrintRfqDocument";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const rfqList = await listRfq();
-  const rfq = rfqList.find((r) => r.id === id);
+  const rfq = await readAdminListDetail("rfq", id) as unknown as RfqRow | null;
   return { title: `${rfq?.rfq_code ?? "RFQ"} | Autentik CMS` };
 }
 
-export default async function AdminRfqDetailPage({ params }: Props) {
+export default async function AdminRfqDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const rfqList = await listRfq();
-  const rfq = rfqList.find((r) => r.id === id);
+  const rfq = await readAdminListDetail("rfq", id) as unknown as RfqRow | null;
   if (!rfq) notFound();
 
   const info = [
@@ -36,7 +37,7 @@ export default async function AdminRfqDetailPage({ params }: Props) {
     <>
       <PrintRfqDocument rfq={rfq} />
       <div className="max-w-3xl print:hidden">
-      <PageHeader title="Detail RFQ" backHref="/admin/rfq" />
+      <PageHeader title="Detail RFQ" backHref={adminListReturnHref("rfq", (await searchParams).returnTo)} />
 
       <Card className="mb-6">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">

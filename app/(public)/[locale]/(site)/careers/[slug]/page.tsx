@@ -8,7 +8,6 @@ import {
   MapPin,
   CheckCircle2,
   Building2,
-  Banknote,
   Users,
   GraduationCap,
   Send,
@@ -19,7 +18,6 @@ import {
 } from "lucide-react";
 import { getMikaJobDetail } from "@/lib/api/mika-career";
 import { getRecruitmentUrl } from "@/lib/public-data";
-import { formatSalaryCompact } from "@/lib/format";
 import MikaJobCard from "@/components/careers/MikaJobCard";
 import ShareJobButton from "@/components/careers/ShareJobButton";
 import JsonLd from "@/components/seo/JsonLd";
@@ -38,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (mikaResult.status === "found") {
     const mikaJob = mikaResult.job;
     return {
-      title: `${mikaJob.title} — Mika Career | ${mikaJob.company.name}`,
+      title: `${mikaJob.title} — Autentik Career | ${mikaJob.company.name}`,
       description:
         mikaJob.description ||
         `Lowongan kerja ${mikaJob.title} (${mikaJob.employment_type}) di ${mikaJob.company.name}, ${mikaJob.location}.`,
@@ -49,13 +47,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (mikaResult.status === "unavailable") {
     return {
-      title: "Detail Karir | Mika Career",
-      description: "Informasi detail lowongan Mika Career sedang tidak dapat dimuat.",
+      title: "Detail Karier | Autentik Career",
+      description: "Informasi detail lowongan Autentik Career sedang tidak dapat dimuat.",
     };
   }
 
   return {
-    title: "Posisi Karir Tidak Ditemukan | Mika Career",
+    title: "Posisi Karier Tidak Ditemukan | Autentik Career",
   };
 }
 
@@ -91,7 +89,7 @@ export default async function JobDetailPage({ params }: Props) {
                 Detail lowongan sementara tidak dapat dimuat
               </h1>
               <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                Layanan karir sedang mengalami gangguan. Silakan kembali ke daftar lowongan dan coba lagi beberapa saat lagi.
+                Layanan karier sedang mengalami gangguan. Silakan kembali ke daftar lowongan dan coba lagi beberapa saat lagi.
               </p>
               <Link
                 href="/careers"
@@ -129,24 +127,15 @@ export default async function JobDetailPage({ params }: Props) {
         addressCountry: "ID",
       },
     },
-    baseSalary: mikaJob.salary.min
-      ? {
-          "@type": "MonetaryAmount",
-          currency: mikaJob.salary.currency || "IDR",
-          value: {
-            "@type": "QuantitativeValue",
-            minValue: mikaJob.salary.min,
-            maxValue: mikaJob.salary.max || mikaJob.salary.min,
-            unitText: "MONTH",
-          },
-        }
-      : undefined,
   };
 
   const applyUrl = getSafeRecruitmentUrl(mikaJob.apply_url) || getSafeRecruitmentUrl(recruitmentUrl) || "/contact";
-  const compactSalary = formatSalaryCompact(mikaJob.salary);
-  const salaryDisplay = compactSalary || mikaJob.salary.formatted || "Negosiasi";
   const isExpiringSoon = mikaJob.deadline_info.days_remaining <= 7 && !mikaJob.deadline_info.is_expired;
+  const sidebarLocation =
+    mikaJob.company.city &&
+    mikaJob.company.city.trim().toLowerCase() !== mikaJob.location.trim().toLowerCase()
+      ? `${mikaJob.location}, ${mikaJob.company.city}`
+      : mikaJob.location || mikaJob.company.city;
 
   const deadlineFormatted = new Date(mikaJob.deadline).toLocaleDateString("id-ID", {
     day: "2-digit",
@@ -271,9 +260,9 @@ export default async function JobDetailPage({ params }: Props) {
                     </div>
                   </div>
 
-                  {/* Info Grid: 4 columns */}
+                  {/* Info Grid: 3 columns */}
                   <div
-                    className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 [&>div]:min-w-0 [&_p]:[overflow-wrap:anywhere]"
+                    className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0 [&_p]:[overflow-wrap:anywhere]"
                   >
                     {/* Lokasi */}
                     <div
@@ -290,28 +279,6 @@ export default async function JobDetailPage({ params }: Props) {
                         <MapPin size={14} className="text-[#0EA5A0] shrink-0" />
                         <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
                           {mikaJob.location}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Gaji */}
-                    <div
-                      className="p-4 rounded-xl border"
-                      style={{
-                        backgroundColor: "var(--bg-secondary)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                    >
-                      <span className="text-[11px] uppercase tracking-wider font-medium block mb-1.5" style={{ color: "var(--text-muted)" }}>
-                        Estimasi Gaji
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Banknote size={14} className="text-[#0EA5A0] shrink-0" />
-                        <span
-                          className={`text-sm font-semibold${compactSalary ? " whitespace-nowrap" : ""}`}
-                          style={{ color: "var(--text-primary)" }}
-                        >
-                          {salaryDisplay}
                         </span>
                       </div>
                     </div>
@@ -621,7 +588,7 @@ export default async function JobDetailPage({ params }: Props) {
                   >
                     <MapPin size={15} className="text-[#0EA5A0] shrink-0 mt-0.5" />
                     <span className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                      {mikaJob.location}, {mikaJob.company.city}
+                      {sidebarLocation}
                     </span>
                   </div>
                 </div>
@@ -703,7 +670,7 @@ export default async function JobDetailPage({ params }: Props) {
                     Peluang Lainnya
                   </span>
                   <h3 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                    Lowongan Terkait di Mika Career
+                    Lowongan Terkait di Autentik Career
                   </h3>
                 </div>
                 <Link

@@ -19,14 +19,13 @@ export default function ProductFulfillmentCta({
   if (fulfillmentType === "ready_stock") return null;
 
   const isCustom = fulfillmentType === "custom_request";
+  if (!isCustom && !waNumber) return null;
 
   const href = isCustom
       ? `/custom-request?product=${encodeURIComponent(slug)}`
-      : waNumber
-      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(
+      : `https://wa.me/${waNumber}?text=${encodeURIComponent(
           `Halo Admin MIKA, saya membutuhkan bantuan terkait sparepart atau pengadaan produk ${name}.`
-        )}`
-      : "/contact";
+        )}`;
 
   const Icon = isCustom ? PackageSearch : Headset;
   const label = isCustom ? "Ajukan Kebutuhan Custom" : "Hubungi Admin MIKA";

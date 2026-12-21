@@ -35,7 +35,7 @@ function successMessage(action: ProductLifecycleAction, productType: "b2b_system
 }
 
 function failure(code?: string, action?: ProductLifecycleAction): ActionResult {
-  if (code === "40001" || code === "23505") {
+  if (code === "P0409" || code === "40001" || code === "23505") {
     return {
       success: false,
       message: "Versi atau ID permintaan sudah berubah. Muat ulang daftar dan tinjau kembali aksi Anda.",

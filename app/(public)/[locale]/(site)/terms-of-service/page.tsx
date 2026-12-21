@@ -60,9 +60,9 @@ export default async function TermsOfServicePage() {
             <h2>1. Pendahuluan</h2>
             <p>
               Syarat dan ketentuan ini berlaku untuk penggunaan situs PT
-              Autentik Karya Analitika (&quot;AKA&quot;, &quot;kami&quot;).
-              Dengan mengakses atau menggunakan situs ini, Anda dianggap telah
-              membaca, memahami, dan menyetujui ketentuan berikut.
+              Autentik Karya Analitika. Dengan mengakses atau menggunakan situs
+              ini, Anda dianggap telah membaca, memahami, dan menyetujui
+              ketentuan berikut.
             </p>
             <p>
               Jika Anda tidak setuju dengan ketentuan ini, mohon tidak
@@ -71,33 +71,34 @@ export default async function TermsOfServicePage() {
               menjelaskan cara kami menangani informasi Anda.
             </p>
 
-            <h2>2. Tentang Website AKA</h2>
-            <p>Situs ini adalah website resmi PT Autentik Karya Analitika yang menyediakan:</p>
+            <h2>2. Tentang Situs Web PT Autentik Karya Analitika</h2>
+            <p>Situs ini adalah situs web resmi PT Autentik Karya Analitika yang menyediakan:</p>
             <ul>
               <li>
                 Profil perusahaan, informasi korporat, jaringan distributor,
-                serta layanan AKA;
+                serta layanan PT Autentik Karya Analitika;
               </li>
               <li>
                 Katalog produk, termasuk spesifikasi, gambar, dan pada sebagian
                 produk tampilan media 3D;
               </li>
               <li>
-                Toko online untuk membeli komponen dan produk siap kirim;
+                Toko daring untuk membeli komponen dan produk siap kirim;
               </li>
               <li>
                 Formulir kontak, permintaan khusus, dan permintaan penawaran
                 (RFQ) untuk kebutuhan bisnis;
               </li>
               <li>
-                Informasi lowongan kerja AKA pada halaman Karier, serta
-                informasi layanan dan artikel terkait kegiatan usaha kami.
+                Informasi lowongan kerja PT Autentik Karya Analitika pada
+                halaman Karier, serta informasi layanan dan artikel terkait
+                kegiatan usaha kami.
               </li>
             </ul>
             <p>
               Untuk sebagian kebutuhan tertentu — seperti permintaan komponen
               khusus atau kebutuhan distribusi — kami dapat mengarahkan Anda ke
-              perusahaan lain dalam grup kami melalui tautan WhatsApp atau kanal
+              perusahaan distributor resmi melalui tautan WhatsApp atau kanal
               lain yang tersedia di situs.
             </p>
 
@@ -209,8 +210,8 @@ export default async function TermsOfServicePage() {
             <p>
               Permintaan terkait pembatalan, pengembalian dana, retur, atau
               garansi akan ditangani sesuai kondisi transaksi dan kebijakan
-              perusahaan yang berlaku. Pengguna dapat menghubungi AKA untuk
-              memperoleh informasi lebih lanjut.
+              perusahaan yang berlaku. Pengguna dapat menghubungi PT Autentik
+              Karya Analitika untuk memperoleh informasi lebih lanjut.
             </p>
             <p>
               Situs ini tidak menyediakan pengembalian dana mandiri bagi
@@ -218,31 +219,31 @@ export default async function TermsOfServicePage() {
               verifikasi terhadap pesanan terkait.
             </p>
 
-            <h2>9. MIKA dan Layanan Eksternal</h2>
+            <h2>9. Layanan Distributor Resmi</h2>
             <p>
-              Sebagian kebutuhan Anda dapat diarahkan ke perusahaan lain dalam
-              grup, termasuk MIKA, melalui tautan WhatsApp, formulir permintaan
-              khusus, atau kanal lain yang tersedia di situs. Pengalihan ini
-              bersifat sukarela dan mengarahkan Anda ke layanan pihak ketiga.
+              Sebagian kebutuhan Anda dapat diarahkan ke perusahaan distributor
+              resmi melalui tautan WhatsApp, formulir permintaan khusus, atau
+              kanal lain yang tersedia di situs. Pengalihan ini bersifat
+              sukarela dan mengarahkan Anda ke layanan pihak ketiga.
             </p>
             <p>
-              Layanan eksternal memiliki ketentuan dan kebijakannya sendiri.
-              AKA tidak mengendalikan isi maupun ketentuan layanan tersebut,
-              sehingga mohon meninjau ketentuannya sebelum memberikan informasi
-              atau melakukan transaksi di sana.
+              Layanan eksternal memiliki ketentuan dan kebijakannya sendiri. PT
+              Autentik Karya Analitika tidak mengendalikan isi maupun ketentuan
+              layanan tersebut, sehingga mohon meninjau ketentuannya sebelum
+              memberikan informasi atau melakukan transaksi di sana.
             </p>
 
             <h2>10. Lowongan Kerja dan Rekrutmen</h2>
             <p>
-              Halaman Karier di situs ini menampilkan lowongan kerja AKA.
-              Proses lamaran dapat dilanjutkan ke portal rekrutmen eksternal
-              kami di{" "}
+              Halaman Karier di situs ini menampilkan lowongan kerja PT Autentik
+              Karya Analitika. Proses lamaran dapat dilanjutkan ke portal
+              rekrutmen eksternal kami di{" "}
               <a
-                href="https://recruitment.tekna.id"
+                href="https://career.mikacares.co.id/"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                https://recruitment.tekna.id
+                https://career.mikacares.co.id
               </a>
               .
             </p>
@@ -266,7 +267,8 @@ export default async function TermsOfServicePage() {
             <p>
               Seluruh konten pada situs ini — termasuk logo, desain, teks, foto,
               gambar produk, video, model 3D, artikel, serta tata letak halaman
-              — merupakan milik AKA atau pihak yang memberikan izin kepada kami.
+              — merupakan milik PT Autentik Karya Analitika atau pihak yang
+              memberikan izin kepada kami.
             </p>
             <p>
               Anda tidak boleh menyalin, mengubah, mendistribusikan,
@@ -305,8 +307,8 @@ export default async function TermsOfServicePage() {
               untuk kebutuhan tertentu.
             </p>
             <p>
-              Sejauh diizinkan peraturan yang berlaku, AKA tidak bertanggung
-              jawab atas kerugian yang timbul dari:
+              Sejauh diizinkan peraturan yang berlaku, PT Autentik Karya
+              Analitika tidak bertanggung jawab atas kerugian yang timbul dari:
             </p>
             <ul>
               <li>

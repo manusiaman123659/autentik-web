@@ -10,7 +10,7 @@ import {
   Td,
   inputClass,
   labelClass,
-  FieldError,
+  buttonClass,
 } from "@/components/admin/ui";
 import {
   saveGroupCompany,
@@ -22,6 +22,11 @@ import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import MediaUploadField from "@/components/admin/MediaUploadField";
 import { VisibleToggle, SortCell } from "@/components/admin/RelasiBits";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useEditorialForm } from "./EditorialForm";
+import { draftVersion } from "@/lib/admin-draft-recovery";
+import type { DraftIdentity } from "@/lib/admin-draft-recovery";
+import { AdminRelasiBoundary } from "./useAdminCreateIdentity";
+import { buildCreateHref, buildRelasiSelectionHref } from "@/lib/admin-create-identity";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -45,10 +50,16 @@ const emptyForm: FormState = {
   sortOrder: 0,
 };
 
+const groupDraft = (row: GroupCompanyRow): FormState => ({ id: row.id, name: row.name, legalName: row.legal_name || "", logoUrl: row.logo_url || "", url: row.url || "", isVisible: row.is_visible, sortOrder: row.sort_order });
+
 export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
+  const [page, setPage] = useState(1);
+  return <AdminRelasiBoundary kind="group" recordIds={groups.map(row => row.id)}>{identity => <GroupTabFields groups={groups} identity={identity} page={page} setPage={setPage} />}</AdminRelasiBoundary>;
+}
+function GroupTabFields({ groups, identity, page, setPage }: { groups: GroupCompanyRow[]; identity: DraftIdentity | null; page: number; setPage: (page: number) => void }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [form, setForm] = useState<FormState | null>(null);
+  const [form, setForm] = useState<FormState | null>(() => identity ? identity.recordId ? groups.find(row => row.id === identity.recordId) ? groupDraft(groups.find(row => row.id === identity.recordId)!) : { ...emptyForm, id: identity.recordId } : { ...emptyForm } : null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -57,7 +68,10 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
   const uploadBusy = useRef(false);
   const submitLock = useRef(false);
   const [pendingDelete, setPendingDelete] = useState<GroupCompanyRow | null>(null);
-  const [page, setPage] = useState(1);
+  const [formRef, editor] = useEditorialForm({ value: form, busy, uploading, enabled: !!form, focusOnOpen: true, errors,
+    recovery: { identity: identity ?? { kind: "group", recordId: null }, version: draftVersion(groups.find(row => row.id === form?.id)),
+      normalizeSource: source => groupDraft(source.record as unknown as GroupCompanyRow), apply: value => { resetUpload(); setForm(value as FormState | null); setErrors({}); } },
+    ids: { logoUrl: "group-logo" }, labels: { name: "Nama grup", legalName: "Nama legal", url: "URL website", sortOrder: "Urutan", logoUrl: "Logo grup" } });
 
   const totalPages = Math.max(1, Math.ceil(groups.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -82,32 +96,30 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
   };
 
   const openCreate = () => {
-    resetUpload();
-    setForm({ ...emptyForm });
-    setErrors({});
+    try { router.push(buildCreateHref(location.pathname + location.search + location.hash, "group", crypto.randomUUID()), { scroll: false }); }
+    catch { toast("error", "Identitas formulir baru belum dapat dibuat. Silakan coba kembali."); }
   };
 
   const openEdit = (g: GroupCompanyRow) => {
-    resetUpload();
-    setForm({
-      id: g.id,
-      name: g.name,
-      legalName: g.legal_name || "",
-      logoUrl: g.logo_url || "",
-      url: g.url || "",
-      isVisible: g.is_visible,
-      sortOrder: g.sort_order,
-    });
-    setErrors({});
+    if (form?.id === g.id) {
+      if (editor.recoveryAvailable) void editor.discard();
+      else { resetUpload(); const next = groupDraft(g); editor.reset(next); setForm(next); setErrors({}); }
+      return;
+    }
+    router.push(buildRelasiSelectionHref(location.pathname + location.search + location.hash, "group", g.id), { scroll: false });
   };
 
   const cancel = () => {
+    editor.accept();
+    editor.reset(null);
     resetUpload();
     setForm(null);
     setErrors({});
+    router.replace(buildRelasiSelectionHref(location.pathname + location.search + location.hash, "group", null), { scroll: false });
   };
 
   const submit = async () => {
+    if (editor.recoverySubmitBlocked) return;
     if (!form || uploadBusy.current || submitLock.current) return;
     const session = activeSession.current;
     submitLock.current = true;
@@ -115,39 +127,51 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
     setErrors({});
     try {
       const result = await saveGroupCompany(form);
-      if (session !== activeSession.current) return;
+      if (session !== activeSession.current || !editor.isCurrent()) return;
       if (!result.success) {
+        editor.report(result.message);
         setErrors(result.errors ?? {}); toast("error", result.message); return;
       }
+      if (!form.id && !editor.completeCreate()) return;
       toast("success", result.message); cancel(); router.refresh();
     } catch {
-      if (session === activeSession.current) toast("error", "Gagal menyimpan grup. Silakan coba lagi.");
+      if (session === activeSession.current && editor.isCurrent()) { editor.markUnknown(); editor.report("Penyimpanan grup belum dapat dikonfirmasi. Draft tetap tersedia."); }
     } finally {
       submitLock.current = false; setBusy(false);
     }
   };
 
   const handleDelete = async () => {
+    if (editor.recoveryBlocked) return;
     if (!pendingDelete) return;
     setBusy(true);
-    const result = await deleteGroupCompany(pendingDelete.id);
-    setBusy(false);
-    toast(result.success ? "success" : "error", result.message);
-    setPendingDelete(null);
-    if (result.success) router.refresh();
+    try {
+      const result = await deleteGroupCompany(pendingDelete.id);
+      toast(result.success ? "success" : "error", result.message);
+      setPendingDelete(null);
+      if (result.success) router.refresh();
+    } finally { setBusy(false); }
   };
 
   const handleToggle = async (g: GroupCompanyRow) => {
+    if (editor.recoveryBlocked) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
+    try {
     const result = await toggleGroupCompany(g.id, !g.is_visible);
-    setBusy(false);
     toast(result.success ? "success" : "error", result.message);
     if (result.success) router.refresh();
+    } catch { toast("error", "Status grup belum dapat diperbarui. Periksa data sebelum mencoba kembali."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   const commitSort = async (g: GroupCompanyRow, next: number) => {
-    if (next === g.sort_order) return;
+    if (editor.recoveryBlocked) return;
+    if (next === g.sort_order || submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
+    try {
     const result = await saveGroupCompany({
       id: g.id,
       name: g.name,
@@ -157,9 +181,10 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
       isVisible: g.is_visible,
       sortOrder: next,
     });
-    setBusy(false);
     toast(result.success ? "success" : "error", result.message);
     if (result.success) router.refresh();
+    } catch { toast("error", "Urutan grup belum dapat disimpan. Nilai isian tetap tersedia."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   return (
@@ -167,8 +192,9 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors"
+          onClick={() => editor.leave(openCreate, false, "new-instance")}
+          data-relasi-focus="group:new"
+          className={buttonClass()}
         >
           <Plus size={15} />
           Tambah Grup
@@ -176,54 +202,61 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
       </div>
 
       {form && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+        <div ref={formRef} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm" aria-busy={busy}>
+          {editor.feedback}
+          <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Tanda * wajib diisi. Logo, nama legal, dan website bersifat opsional.</p>
+          <fieldset disabled={busy || editor.recoveryBlocked} className="contents">
           <div className="flex items-center justify-between mb-5">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
               {isEdit ? "Edit Grup Perusahaan" : "Tambah Grup Perusahaan"}
             </h3>
             <button
               type="button"
-              onClick={cancel}
+              onClick={() => editor.leave(cancel)}
               aria-label="Tutup form"
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              className={buttonClass("quiet")}
             >
               <X size={18} />
             </button>
           </div>
           <div className="grid sm:grid-cols-2 gap-5">
             <div>
-              <label className={labelClass}>Nama Grup *</label>
+              <label htmlFor={editor.id("name")} className={labelClass}>Nama Grup *</label>
               <input
+                {...editor.field("name", true)}
                 className={inputClass}
                 value={form.name}
                 onChange={(e) => setField("name", e.target.value)}
                 placeholder="MIKA"
               />
-              <FieldError message={errors.name} />
+              {editor.error("name")}
             </div>
             <div>
-              <label className={labelClass}>Nama Legal</label>
+              <label htmlFor={editor.id("legalName")} className={labelClass}>Nama Legal (opsional)</label>
               <input
+                {...editor.field("legalName")}
                 className={inputClass}
                 value={form.legalName}
                 onChange={(e) => setField("legalName", e.target.value)}
                 placeholder="PT Mitra Karya Analitika"
               />
-              <FieldError message={errors.legalName} />
+              {editor.error("legalName")}
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass}>URL Website</label>
+              <label htmlFor={editor.id("url")} className={labelClass}>URL Website (opsional)</label>
               <input
+                {...editor.field("url")}
                 className={inputClass}
                 value={form.url}
                 onChange={(e) => setField("url", e.target.value)}
                 placeholder="https://example.com"
               />
-              <FieldError message={errors.url} />
+              {editor.error("url")}
             </div>
             <div className="sm:col-span-2">
               <MediaUploadField
-                key={formSession} id="group-logo" disabled={busy} fieldError={errors.logoUrl}
+                recovery={editor.resource("logo")}
+                key={formSession} id="group-logo" disabled={busy || editor.recoveryBlocked} fieldError={errors.logoUrl}
                 label="Logo Grup"
                 value={form.logoUrl}
                 pathPrefix="grup_kami"
@@ -236,8 +269,9 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
               />
             </div>
             <div>
-              <label className={labelClass}>Urutan (sort_order)</label>
+              <label htmlFor={editor.id("sortOrder")} className={labelClass}>Urutan tampilan</label>
               <input
+                {...editor.field("sortOrder")}
                 type="number"
                 min={0}
                 max={9999}
@@ -245,7 +279,7 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
                 value={form.sortOrder}
                 onChange={(e) => setField("sortOrder", Number(e.target.value) || 0)}
               />
-              <FieldError message={errors.sortOrder} />
+              {editor.error("sortOrder")}
             </div>
             <div className="flex items-end pb-2">
               <label className="flex items-center gap-3 cursor-pointer">
@@ -264,21 +298,22 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
           <div className="flex items-center justify-end gap-3 pt-5">
             <button
               type="button"
-              onClick={cancel}
-              className="px-5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              onClick={() => editor.leave(cancel)}
+              className={buttonClass("secondary")}
             >
               Batal
             </button>
             <button
               type="button"
               onClick={submit}
-              disabled={busy || uploading}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors disabled:opacity-60"
+              disabled={busy || uploading || editor.recoverySubmitBlocked}
+              className={buttonClass()}
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               {isEdit ? "Simpan Perubahan" : "Tambah"}
             </button>
           </div>
+          </fieldset>
         </div>
       )}
 
@@ -295,8 +330,9 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
           </p>
           <button
             type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors"
+            onClick={() => editor.leave(openCreate, false, "new-instance")}
+            data-relasi-focus="group:new"
+            className={buttonClass()}
           >
             <Plus size={15} />
             Tambah Grup
@@ -346,24 +382,25 @@ export default function GroupTab({ groups }: { groups: GroupCompanyRow[] }) {
                 <Td>
                   <VisibleToggle
                     checked={g.is_visible}
-                    disabled={busy}
+                    disabled={busy || editor.recoveryBlocked}
                     onToggle={() => handleToggle(g)}
                   />
                 </Td>
                 <Td>
-                  <SortCell value={g.sort_order} disabled={busy} onCommit={(n) => commitSort(g, n)} />
+                  <SortCell value={g.sort_order} disabled={busy || editor.recoveryBlocked} onCommit={(n) => commitSort(g, n)} />
                 </Td>
                 <Td className="text-right whitespace-nowrap">
                   <button
                     type="button"
-                    onClick={() => openEdit(g)}
+                      onClick={() => editor.leave(() => openEdit(g))}
+                      data-relasi-focus={`group:${g.id}`}
                     className="inline-flex mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPendingDelete(g)}
+                    disabled={editor.recoveryBlocked} onClick={() => setPendingDelete(g)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-300 dark:hover:border-red-700 transition-colors"
                   >
                     <Trash2 size={13} />

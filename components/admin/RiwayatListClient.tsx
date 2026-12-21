@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AuditRow } from "@/lib/admin-data";
 import { Badge, TableShell, Th, Td, formatDateTime } from "@/components/admin/ui";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -14,16 +15,17 @@ function actionTone(action: string): "red" | "amber" | "slate" {
 }
 
 export default function RiwayatListClient({ audits }: { audits: AuditRow[] }) {
+  const server = useAdminList();
   const [page, setPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(audits.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = audits.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? audits : audits.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   return (
     <div className="space-y-4">
-      <TableShell>
+      <TableShell scrollLabel="Riwayat aktivitas">
         <thead>
           <tr>
             <Th>Waktu</Th>
@@ -53,10 +55,10 @@ export default function RiwayatListClient({ audits }: { audits: AuditRow[] }) {
       </TableShell>
 
       <PaginationBar
-        totalItems={audits.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? audits.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="riwayat"
       />
     </div>

@@ -10,8 +10,12 @@ import { reloadProductTranslationEditor } from "@/lib/actions/productTranslation
 import { saveProductTranslation, unpublishProductTranslation, deleteProductTranslation } from "@/lib/actions/productTranslations";
 import { generateProductTranslationDraft } from "@/lib/actions/productTranslationGeneration";
 import { machineGeneratedUntouched } from "@/lib/product-translation-generation";
-import { acceptLocaleRefresh, applyGeneratedCandidate, blockLocaleDraft, buildSaveInput, createLocaleDraft, hasDirtyTranslations, isLocaleDirty, localeStatus, rebuildLocaleBlock, type LocaleBuffers, type LocaleDraft, type ProductTranslationEditorSnapshot } from "@/lib/product-translation-editor";
+import { acceptLocaleRefresh, applyGeneratedCandidate, blockLocaleDraft, buildSaveInput, createLocaleDraft, hasDirtyTranslations, isLocaleDirty, localeStatus, parseEditorSnapshot, rebuildLocaleBlock, type LocaleBuffers, type LocaleDraft, type ProductTranslationEditorSnapshot } from "@/lib/product-translation-editor";
 import type { ProductTranslationLocale } from "@/lib/product-translation-types";
+import { useDraftRecovery } from "./useDraftRecovery";
+import { useAdminDraftStore } from "./DraftRecoveryProvider";
+import { AdminDraftBoundary } from "./useAdminCreateIdentity";
+import { buildCreateHref, isCreateInstanceSwitch, isEditorIdentityChange, type CreateKind, type DraftNavigationIntent } from "@/lib/admin-create-identity";
 
 const TABS = [{ key: "source", label: "Konten Utama" }, { key: "en", label: "English" }, { key: "zh-CN", label: "简体中文" }] as const;
 type Tab = typeof TABS[number]["key"];
@@ -26,22 +30,46 @@ function buffersFrom(snapshot: ProductTranslationEditorSnapshot): LocaleBuffers 
   return { en: createLocaleDraft(snapshot, "en"), "zh-CN": createLocaleDraft(snapshot, "zh-CN") };
 }
 
-export default function ProductEditor({ initialSnapshot = null, translationError = "", ...productProps }: ComponentProps<typeof ProductForm> & {
+type ProductEditorProps = ComponentProps<typeof ProductForm> & {
   initialSnapshot?: ProductTranslationEditorSnapshot | null; translationError?: string;
-}) {
+};
+
+function useLocaleDraftRecovery(locale: ProductTranslationLocale, draft: LocaleDraft | null, productId: string | undefined, working: boolean, apply: (draft: LocaleDraft, mode: "editable" | "review" | "reset") => void) {
+  const baseline: LocaleDraft | null = draft ? { source: draft.source, row: draft.row, locale, content: JSON.parse(draft.baseline), baseline: draft.baseline, reviewedRevision: draft.initialReviewedRevision, initialReviewedRevision: draft.initialReviewedRevision, blocked: false, message: "" } : null;
+  return useDraftRecovery({ enabled: Boolean(draft && productId), identity: { kind: "translation", recordId: productId ?? null, locale },
+    value: draft, baseline, dirty: Boolean(draft && isLocaleDirty(draft)), safety: working || draft?.blocked ? "unknown" : "dirty",
+    normalizeSource: source => createLocaleDraft(parseEditorSnapshot(source.record, source.children.product_translations ?? []), locale),
+    apply: (value, mode) => { if (value) apply(value, mode); },
+  });
+}
+
+export default function ProductEditor(props: ProductEditorProps) {
+  return <AdminDraftBoundary kind={props.productType === "sparepart" ? "product-component" : "product-b2b"} recordId={props.initial?.id}>{identity => <ProductEditorFields {...props} createInstanceId={identity.instanceId} />}</AdminDraftBoundary>;
+}
+
+function ProductEditorFields({ initialSnapshot = null, translationError = "", ...productProps }: ProductEditorProps) {
   const router = useRouter(); const { toast } = useToast();
+  const draftStore = useAdminDraftStore();
   const [tab, setTab] = useState<Tab>("source");
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [buffers, setBuffers] = useState<LocaleBuffers | null>(() => initialSnapshot ? buffersFrom(initialSnapshot) : null);
   const [loadError, setLoadError] = useState(translationError);
   const [busy, setBusy] = useState<ProductTranslationLocale | "load" | null>(null);
   const busyRef = useRef<typeof busy>(null);
+  const operationRef = useRef<symbol | null>(null);
+  const sourceDiscard = useRef<(() => boolean) | null>(null);
+  const registerSourceDiscard = useCallback((discard: (() => boolean) | null) => { sourceDiscard.current = discard; }, []);
   const [sourceSaving, setSourceSaving] = useState(false);
+  const [sourceDirty, setSourceDirty] = useState(false);
+  const [sourceWorking, setSourceWorking] = useState(false);
+  const sourceDirtyRef = useRef(false), sourceWorkingRef = useRef(false);
+  const notifySourceDirty = useCallback((value: boolean) => { sourceDirtyRef.current = value; setSourceDirty(value); }, []);
+  const notifySourceWorking = useCallback((value: boolean) => { sourceWorkingRef.current = value; setSourceWorking(value); }, []);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmationIntent, setConfirmationIntent] = useState<DraftNavigationIntent>("discard");
   const confirmationRef = useRef<((approved: boolean) => void) | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const approvedTraversal = useRef(false);
-  const dirty = buffers ? hasDirtyTranslations(buffers) : false;
   const productId = productProps.initial?.id;
   const [generation, setGeneration] = useState<Record<ProductTranslationLocale, GenerationState>>({ en: idleGeneration, "zh-CN": idleGeneration });
   const generationRef = useRef<Record<ProductTranslationLocale, symbol | null>>({ en: null, "zh-CN": null });
@@ -53,38 +81,77 @@ export default function ProductEditor({ initialSnapshot = null, translationError
   const generationState = useCallback((locale: ProductTranslationLocale, change: Partial<GenerationState>) => {
     if (mounted.current) setGeneration(current => ({ ...current, [locale]: { ...current[locale], ...change } }));
   }, []);
+  const applyRecoveredLocale = useCallback((locale: ProductTranslationLocale, draft: LocaleDraft, mode: "editable" | "review" | "reset") => {
+    operationRef.current = null; busyRef.current = null; setBusy(null);
+    epochs.current[locale]++; generationRef.current[locale] = null; generationState(locale, idleGeneration);
+    setBuffers(current => current ? { ...current, [locale]: draft } : null);
+    if (mode !== "review") setSnapshot(current => current ? { source: draft.source, rows: [...current.rows.filter(row => row.locale !== locale), ...(draft.row ? [draft.row] : [])] } : null);
+  }, [generationState]);
+  const enRecovery = useLocaleDraftRecovery("en", buffers?.en ?? null, productId, busy === "en" || generation.en.pending, (draft, mode) => applyRecoveredLocale("en", draft, mode));
+  const zhRecovery = useLocaleDraftRecovery("zh-CN", buffers?.["zh-CN"] ?? null, productId, busy === "zh-CN" || generation["zh-CN"].pending, (draft, mode) => applyRecoveredLocale("zh-CN", draft, mode));
+  const localeRecovery = { en: enRecovery, "zh-CN": zhRecovery };
+  const translationDirty = Boolean((buffers && hasDirtyTranslations(buffers)) || enRecovery.candidate || zhRecovery.candidate);
+  const dirty = translationDirty || sourceDirty;
+  const recoveryRef = useRef(localeRecovery);
+  useLayoutEffect(() => { recoveryRef.current = { en: enRecovery, "zh-CN": zhRecovery }; });
+  const discardLocales = useCallback(() => { recoveryRef.current.en.accept(); recoveryRef.current["zh-CN"].accept(); }, []);
+  const refreshRecoveredSource = useCallback((record: NonNullable<ProductEditorProps["initial"]>) => {
+    const current = latest.current.snapshot;
+    if (!current || current.source.id !== record.id) return;
+    try {
+      const fresh = parseEditorSnapshot(record as unknown as Record<string, unknown>, current.rows);
+      setSnapshot(fresh);
+      setBuffers(buffers => buffers ? {
+        en: isLocaleDirty(buffers.en) || recoveryRef.current.en.candidate ? buffers.en : createLocaleDraft(fresh, "en"),
+        "zh-CN": isLocaleDirty(buffers["zh-CN"]) || recoveryRef.current["zh-CN"].candidate ? buffers["zh-CN"] : createLocaleDraft(fresh, "zh-CN"),
+      } : null);
+    } catch { setLoadError("Sumber terjemahan perlu dimuat ulang sebelum menyimpan."); }
+  }, []);
 
-  const confirm = useCallback((description: string): Promise<boolean> => {
+  const confirm = useCallback((description: string, intent: DraftNavigationIntent = "discard"): Promise<boolean> => {
     if (confirmationRef.current) return Promise.resolve(false);
-    return new Promise(resolve => { confirmationRef.current = resolve; setConfirmation(description); });
+    return new Promise(resolve => { confirmationRef.current = resolve; setConfirmationIntent(intent); setConfirmation(description); });
   }, []);
   const finishConfirmation = (approved: boolean) => {
     const resolve = confirmationRef.current; confirmationRef.current = null; setConfirmation(null); resolve?.(approved);
   };
-  const beforeNavigate = useCallback(async () => {
-    if (busyRef.current || generationBusy()) { toast("info", "Tunggu hingga penyimpanan, pemuatan, atau pembuatan draf AI selesai."); return false; }
-    return !dirty || await confirm("Perubahan English/简体中文 belum disimpan. Melanjutkan penyimpanan atau navigasi akan meninggalkan perubahan tersebut. Lanjutkan?");
-  }, [confirm, dirty, toast, generationBusy]);
+  const beforeNavigate = useCallback(async (intent: DraftNavigationIntent = "discard") => {
+    if (busyRef.current || generationBusy() || sourceWorkingRef.current) { toast("info", "Selesaikan penyimpanan/unggahan atau tutup panel hotspot sebelum meninggalkan editor."); return false; }
+    if (!(dirty || sourceDirtyRef.current)) return true;
+    if (!await confirm(intent === "new-instance" ? "Buka formulir baru? Draf saat ini tetap tersedia sementara selama sesi ini." : intent === "switch-instance" ? "Buka formulir lain? Draf saat ini tetap tersedia sementara selama sesi ini." : "Perubahan Konten Utama atau English/简体中文 belum disimpan. Navigasi akan meninggalkan draft tersebut. Lanjutkan?", intent)) return false;
+    if (intent !== "discard") return true;
+    if (sourceDiscard.current && !sourceDiscard.current()) return false;
+    discardLocales(); return true;
+  }, [confirm, dirty, toast, generationBusy, discardLocales]);
+  const beforeSourceSave = useCallback(async () => {
+    if (busyRef.current || generationBusy()) { toast("info", "Tunggu hingga pemuatan atau pembuatan draf AI selesai."); return false; }
+    return !translationDirty || await confirm("Perubahan English/简体中文 belum disimpan. Simpan Konten Utama tidak menyimpan terjemahan dan dapat meninggalkan draft tersebut. Lanjutkan?");
+  }, [confirm, translationDirty, toast, generationBusy]);
 
   useEffect(() => {
-    const unload = (event: BeforeUnloadEvent) => { if (dirty || busyRef.current || generationBusy()) { event.preventDefault(); event.returnValue = ""; } };
+    const unload = (event: BeforeUnloadEvent) => { if (dirty || sourceDirtyRef.current || sourceWorkingRef.current || busyRef.current || generationBusy()) { event.preventDefault(); event.returnValue = ""; } };
     const navigate = (event: MouseEvent) => {
-      if ((!dirty && !busyRef.current && !generationBusy()) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if ((!dirty && !sourceDirtyRef.current && !sourceWorkingRef.current && !busyRef.current && !generationBusy()) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
       const destination = new URL(link.href, location.href);
-      if (destination.origin !== location.origin || destination.pathname === location.pathname) return;
+      if (destination.origin !== location.origin || !isEditorIdentityChange(new URL(location.href), destination)) return;
       event.preventDefault(); event.stopPropagation();
-      void beforeNavigate().then(approved => { if (approved) router.push(destination.pathname + destination.search + destination.hash); });
+      const createKind = link.getAttribute("data-admin-create-kind") as CreateKind | null;
+      void beforeNavigate(createKind ? "new-instance" : "discard").then(approved => {
+        if (!approved) return;
+        try { router.push(createKind ? buildCreateHref(destination.pathname + destination.search + destination.hash, createKind, crypto.randomUUID()) : destination.pathname + destination.search + destination.hash); }
+        catch { toast("error", "Identitas formulir baru belum dapat dibuat. Silakan coba kembali."); }
+      });
     };
     const historyNavigation = (window as Window & { navigation?: HistoryNavigation }).navigation;
     const traverse = (event: Event) => {
       const change = event as Event & { navigationType: string; destination: { key: string; url: string } };
       if (change.navigationType !== "traverse" || !event.cancelable) return;
       if (approvedTraversal.current) { approvedTraversal.current = false; return; }
-      if ((!dirty && !busyRef.current && !generationBusy()) || new URL(change.destination.url).pathname === location.pathname) return;
+      if ((!dirty && !sourceDirtyRef.current && !sourceWorkingRef.current && !busyRef.current && !generationBusy()) || !isEditorIdentityChange(new URL(location.href), new URL(change.destination.url))) return;
       event.preventDefault();
-      void beforeNavigate().then(approved => {
+      void beforeNavigate(isCreateInstanceSwitch(new URL(location.href), new URL(change.destination.url)) ? "switch-instance" : "discard").then(approved => {
         if (approved && historyNavigation) {
           approvedTraversal.current = true;
           void historyNavigation.traverseTo(change.destination.key).finished.catch(() => { approvedTraversal.current = false; });
@@ -94,8 +161,8 @@ export default function ProductEditor({ initialSnapshot = null, translationError
     window.addEventListener("beforeunload", unload); document.addEventListener("click", navigate, true);
     historyNavigation?.addEventListener("navigate", traverse);
     return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); historyNavigation?.removeEventListener("navigate", traverse); };
-  }, [beforeNavigate, dirty, router, generationBusy]);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; generationRef.current = { en: null, "zh-CN": null }; confirmationRef.current?.(false); }; }, []);
+  }, [beforeNavigate, dirty, router, generationBusy, sourceWorking, toast]);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; operationRef.current = null; busyRef.current = null; generationRef.current = { en: null, "zh-CN": null }; confirmationRef.current?.(false); }; }, []);
 
   const update = useCallback((locale: ProductTranslationLocale, change: Partial<LocaleDraft>) => {
     epochs.current[locale]++;
@@ -103,10 +170,14 @@ export default function ProductEditor({ initialSnapshot = null, translationError
   }, []);
   const reload = useCallback(async (locale?: ProductTranslationLocale) => {
     if (!productId || busyRef.current || sourceSaving || (locale ? generationRef.current[locale] !== null : generationBusy())) return;
-    if (locale && buffers && isLocaleDirty(buffers[locale]) && !await confirm("Muat ulang akan mengganti perubahan lokal pada bahasa ini dengan data tersimpan. Perubahan bahasa lain tetap dipertahankan. Lanjutkan?")) return;
+    if (locale && buffers && (isLocaleDirty(buffers[locale]) || recoveryRef.current[locale].candidate) && !await confirm("Muat ulang akan mengganti perubahan lokal pada bahasa ini dengan data tersimpan. Perubahan bahasa lain tetap dipertahankan. Lanjutkan?")) return;
     busyRef.current = locale ?? "load"; setBusy(busyRef.current);
+    const token = Symbol("reload"); operationRef.current = token;
+    const owner = draftStore?.getSession();
+    const currentOperation = () => operationRef.current === token && (!draftStore || draftStore.getSession() === owner);
     try {
       const result = await reloadProductTranslationEditor(productId);
+      if (!currentOperation()) return;
       if (!result.success || !result.snapshot) { setLoadError(result.message); if (locale && buffers) update(locale, blockLocaleDraft(buffers[locale], result.message)); return; }
       const fresh = result.snapshot;
       if (locale) { epochs.current[locale]++; generationState(locale, idleGeneration); }
@@ -114,11 +185,12 @@ export default function ProductEditor({ initialSnapshot = null, translationError
       latest.current.snapshot = fresh;
       setSnapshot(fresh); setLoadError("");
       setBuffers(current => locale && current ? acceptLocaleRefresh(current, locale, fresh) : buffersFrom(fresh));
-    } catch { const message = "Data terjemahan belum dapat dimuat. Coba muat ulang data."; setLoadError(message); if (locale && buffers) update(locale, blockLocaleDraft(buffers[locale], message)); }
-    finally { busyRef.current = null; setBusy(null); }
-  }, [productId, sourceSaving, buffers, confirm, update, generationBusy, generationState]);
+      if (locale) recoveryRef.current[locale].accept(createLocaleDraft(fresh, locale));
+    } catch { if (!currentOperation()) return; const message = "Data terjemahan belum dapat dimuat. Coba muat ulang data."; setLoadError(message); if (locale && buffers) update(locale, blockLocaleDraft(buffers[locale], message)); }
+    finally { if (operationRef.current === token) { operationRef.current = null; busyRef.current = null; setBusy(null); } }
+  }, [productId, sourceSaving, buffers, confirm, update, generationBusy, generationState, draftStore]);
   const operate = useCallback(async (locale: ProductTranslationLocale, operation: TranslationOperation) => {
-    if (!buffers || !snapshot || busyRef.current || sourceSaving || generationRef.current[locale] !== null) return;
+    if (!buffers || !snapshot || busyRef.current || sourceSaving || generationRef.current[locale] !== null || recoveryRef.current[locale].blocked) return;
     const draft = buffers[locale];
     if ((operation === "draft" || operation === "published") && machineGeneratedUntouched(draft)) {
       toast("info", "Draf dibuat oleh AI. Tinjau dan edit hasil sebelum menyimpan atau menerbitkan."); return;
@@ -133,25 +205,32 @@ export default function ProductEditor({ initialSnapshot = null, translationError
       catch (error) { update(locale, { message: error instanceof Error && !("issues" in error) ? error.message : "Periksa kelengkapan dan batas panjang bidang terjemahan." }); return; }
     } else if (!draft.row) return;
     busyRef.current = locale; setBusy(locale);
+    const token = Symbol("translation"); operationRef.current = token;
+    const owner = draftStore?.getSession();
+    const currentOperation = () => operationRef.current === token && (!draftStore || draftStore.getSession() === owner);
     try {
       const result = input ? await saveProductTranslation(input) : await (operation === "delete" ? deleteProductTranslation : unpublishProductTranslation)({
         productId, locale, expectedTranslationVersion: draft.row!.version, expectedTranslationId: draft.row!.id,
       });
+      if (!currentOperation()) return;
       if (!result.success) { update(locale, result.errors ? { message: result.message } : blockLocaleDraft(draft, result.message)); toast("error", result.message); return; }
       const fresh = await reloadProductTranslationEditor(productId);
+      if (!currentOperation()) return;
       if (!fresh.success || !fresh.snapshot) { update(locale, blockLocaleDraft(draft, "Tersimpan, data terbaru belum dapat dimuat.")); return; }
       epochs.current[locale]++; generationState(locale, idleGeneration); latest.current.snapshot = fresh.snapshot;
       setSnapshot(fresh.snapshot); setBuffers(current => current ? acceptLocaleRefresh(current, locale, fresh.snapshot!) : current);
+      recoveryRef.current[locale].accept(createLocaleDraft(fresh.snapshot, locale));
       setLoadError(""); toast("success", operation === "delete" ? "Terjemahan dihapus." : operation === "unpublish" ? "Publikasi terjemahan dibatalkan." : operation === "draft" ? "Draf terjemahan disimpan." : "Terjemahan diterbitkan.");
-    } catch { update(locale, blockLocaleDraft(draft, "Penyimpanan belum dapat dikonfirmasi. Muat ulang data sebelum mencoba kembali.")); }
-    finally { busyRef.current = null; setBusy(null); }
-  }, [buffers, snapshot, sourceSaving, confirm, productId, update, toast, generationState]);
+    } catch { if (!currentOperation()) return; update(locale, blockLocaleDraft(draft, "Penyimpanan belum dapat dikonfirmasi. Muat ulang data sebelum mencoba kembali.")); }
+    finally { if (operationRef.current === token) { operationRef.current = null; busyRef.current = null; setBusy(null); } }
+  }, [buffers, snapshot, sourceSaving, confirm, productId, update, toast, generationState, draftStore]);
   const generate = useCallback(async (locale: ProductTranslationLocale) => {
-    if (!buffers || !snapshot || !productId || productProps.productType !== "b2b_system" || sourceSaving || busyRef.current || generationRef.current[locale] !== null) return;
+    if (!buffers || !snapshot || !productId || productProps.productType !== "b2b_system" || sourceSaving || busyRef.current || generationRef.current[locale] !== null || recoveryRef.current[locale].blocked) return;
     const anchor = buffers[locale]; const revision = anchor.source.translation_source_revision; const epoch = epochs.current[locale];
     if (anchor.blocked || anchor.source.id !== productId || snapshot.source.id !== productId || snapshot.source.translation_source_revision !== revision) return;
     const token = Symbol(locale); generationRef.current[locale] = token;
-    const currentRequest = () => mounted.current && generationRef.current[locale] === token && latest.current.productId === productId
+    const owner = draftStore?.getSession();
+    const currentRequest = () => mounted.current && (!draftStore || draftStore.getSession() === owner) && generationRef.current[locale] === token && latest.current.productId === productId
       && epochs.current[locale] === epoch && latest.current.buffers?.[locale] === anchor && latest.current.snapshot?.source.translation_source_revision === revision;
     try {
       if ((anchor.row !== null || isLocaleDirty(anchor)) && !await confirm("Terjemahan pada bahasa ini akan diganti dengan hasil draf AI. Konten Indonesia dan bahasa lain tidak berubah. Lanjutkan?")) return;
@@ -167,7 +246,7 @@ export default function ProductEditor({ initialSnapshot = null, translationError
       generationState(locale, { error: false, message: "Draf AI dimuat sebagai kandidat. Belum ada perubahan tersimpan." });
     } catch { generationState(locale, { error: true, message: "Draf AI belum dapat diterapkan. Perubahan lokal tetap dipertahankan." }); }
     finally { if (generationRef.current[locale] === token) { generationRef.current[locale] = null; generationState(locale, { pending: false }); } }
-  }, [buffers, snapshot, productId, productProps.productType, sourceSaving, confirm, generationState]);
+  }, [buffers, snapshot, productId, productProps.productType, sourceSaving, confirm, generationState, draftStore]);
   const englishOperation = (operation: TranslationOperation) => { void operate("en", operation); };
   const chineseOperation = (operation: TranslationOperation) => { void operate("zh-CN", operation); };
   const englishReload = () => { void reload("en"); };
@@ -201,16 +280,17 @@ export default function ProductEditor({ initialSnapshot = null, translationError
       {!productId && <p className="text-sm text-slate-500">Simpan produk terlebih dahulu sebelum menambahkan terjemahan.</p>}
       {loadError && <div role="alert" className="rounded-lg border border-red-300 p-4 text-sm text-red-700 dark:text-red-300">{loadError}{productId && <button type="button" disabled={busy !== null} className="ml-3 min-h-11 font-semibold underline" onClick={() => void reload(buffers ? tab === "source" ? "en" : tab : undefined)}>Muat ulang data</button>}</div>}
       <div id="product-panel-source" role="tabpanel" aria-labelledby="product-tab-source" hidden={tab !== "source"}>
-        <ProductForm {...productProps} onBeforeNavigate={beforeNavigate} onSavingChange={setSourceSaving} />
+        <ProductForm {...productProps} onBeforeNavigate={beforeSourceSave} onBeforeLeave={beforeNavigate} onSavingChange={setSourceSaving} onDirtyChange={notifySourceDirty} onActivityChange={notifySourceWorking} onRecoveryDiscard={registerSourceDiscard} onSourceSaved={discardLocales} onRecoverySource={refreshRecoveredSource} />
       </div>
       {buffers && snapshot && (["en", "zh-CN"] as const).map(locale => <div key={locale} id={`product-panel-${locale}`} role="tabpanel" aria-labelledby={`product-tab-${locale}`} hidden={tab !== locale}>
-        <ProductTranslationEditor draft={buffers[locale]} busy={busy === locale || sourceSaving} actionsBusy={busy !== null || sourceSaving} currentSourceRevision={snapshot.source.translation_source_revision} onChange={locale === "en" ? englishChange : chineseChange} onRebuild={locale === "en" ? englishRebuild : chineseRebuild} onOperation={locale === "en" ? englishOperation : chineseOperation} onReload={locale === "en" ? englishReload : chineseReload}
+        {localeRecovery[locale].feedback}
+        <ProductTranslationEditor draft={buffers[locale]} busy={busy === locale || sourceSaving || localeRecovery[locale].blocked} actionsBusy={busy !== null || sourceSaving || localeRecovery[locale].blocked} currentSourceRevision={snapshot.source.translation_source_revision} onChange={locale === "en" ? englishChange : chineseChange} onRebuild={locale === "en" ? englishRebuild : chineseRebuild} onOperation={locale === "en" ? englishOperation : chineseOperation} onReload={locale === "en" ? englishReload : chineseReload}
           onGenerate={productProps.productType === "b2b_system" ? locale === "en" ? englishGenerate : chineseGenerate : undefined} generating={generation[locale].pending} generationMessage={generation[locale].message} generationError={generation[locale].error} />
       </div>)}
       {confirmation && <div role="dialog" aria-modal="true" aria-label="Konfirmasi perubahan terjemahan" ref={node => { node?.querySelector<HTMLButtonElement>("button")?.focus(); }} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); finishConfirmation(false); }
         if (event.key === "Tab") { const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button")); const index = buttons.indexOf(document.activeElement as HTMLButtonElement); event.preventDefault(); buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus(); }
-      }}><ConfirmDialog title="Konfirmasi perubahan" description={confirmation} confirmLabel="Lanjutkan" onConfirm={() => finishConfirmation(true)} onCancel={() => finishConfirmation(false)} /></div>}
+      }}><ConfirmDialog title="Konfirmasi perubahan" description={confirmation} confirmLabel={confirmationIntent === "new-instance" ? "Buka Form Baru" : confirmationIntent === "switch-instance" ? "Buka Formulir" : "Lanjutkan"} onConfirm={() => finishConfirmation(true)} onCancel={() => finishConfirmation(false)} /></div>}
     </div>
   );
 }

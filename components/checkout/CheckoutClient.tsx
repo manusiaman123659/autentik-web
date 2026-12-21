@@ -328,7 +328,7 @@ export default function CheckoutClient({ waNumber }: { waNumber?: string | null 
         !result.shippingRateId ||
         result.total == null
       ) {
-        setServerError("Data pesanan belum lengkap. Silakan buka riwayat pesanan atau hubungi PPIC AKA.");
+        setServerError("Data pesanan belum lengkap. Silakan buka riwayat pesanan atau hubungi Admin AKA.");
         return;
       }
 
@@ -634,8 +634,8 @@ export default function CheckoutClient({ waNumber }: { waNumber?: string | null 
                   <div className="mt-2">
                     <WhatsAppButton
                       number={waNumber ?? null}
-                      label="Hubungi PPIC AKA"
-                      message={`Halo PPIC AKA, saya perlu konfirmasi ongkir Marketplace Komponen untuk ${city ?? ""}, ${province ?? ""}.`}
+                      label="Hubungi Admin AKA"
+                      message={`Halo Admin AKA, saya perlu konfirmasi ongkir Marketplace Komponen untuk ${city ?? ""}, ${province ?? ""}.`}
                       variant="link"
                     />
                   </div>
@@ -656,8 +656,8 @@ export default function CheckoutClient({ waNumber }: { waNumber?: string | null 
               <div className="mt-4">
                 <WhatsAppButton
                   number={waNumber ?? null}
-                  label="Butuh bantuan? Hubungi PPIC AKA"
-                  message="Halo PPIC AKA, saya membutuhkan bantuan terkait checkout Marketplace Komponen."
+                  label="Butuh bantuan? Hubungi Admin AKA"
+                  message="Halo Admin AKA, saya membutuhkan bantuan terkait checkout Marketplace Komponen."
                   variant="button"
                   className="w-full py-3 rounded-xl text-sm border"
                 />

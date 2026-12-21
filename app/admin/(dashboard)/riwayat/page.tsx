@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { History } from "lucide-react";
-import { listAudit } from "@/lib/admin-data";
-import { PageHeader, EmptyState } from "@/components/admin/ui";
-import RiwayatListClient from "@/components/admin/RiwayatListClient";
+import type { AdminSearchParams } from "@/lib/admin-list";
+import { PageHeader } from "@/components/admin/ui";
+import AdminListSection from "@/components/admin/AdminListSection";
 
 export const metadata: Metadata = {
   title: "Riwayat Aktivitas | Autentik CMS",
 };
 
-export default async function AdminRiwayatPage() {
-  const audits = await listAudit(500);
+export default async function AdminRiwayatPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
     <div className="max-w-6xl">
@@ -18,11 +16,7 @@ export default async function AdminRiwayatPage() {
         description="Log aksi pengguna pada audit_log"
       />
 
-      {audits.length === 0 ? (
-        <EmptyState icon={<History size={26} />} title="Belum ada riwayat aktivitas" />
-      ) : (
-        <RiwayatListClient audits={audits} />
-      )}
+      <AdminListSection kind="audit" searchParams={searchParams} />
     </div>
   );
 }

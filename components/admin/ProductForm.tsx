@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect, useMemo } from "react";
+import { useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo, useId } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -23,8 +23,13 @@ import {
 import { upsertProduct } from "@/lib/actions/products";
 import { upsertTechnicalDocument, deleteTechnicalDocument } from "@/lib/actions/technicalDocuments";
 import TechnicalDocsManager from "@/components/admin/TechnicalDocsManager";
-import type { TechDocItem } from "@/components/admin/TechnicalDocsManager";
-import { inputClass, labelClass, FieldError } from "@/components/admin/ui";
+import type { TechDocItem, TechnicalDocsRuntime } from "@/components/admin/TechnicalDocsManager";
+import { inputClass, labelClass, FieldError, buttonClass } from "@/components/admin/ui";
+import { useEditorialForm } from "./EditorialForm";
+import ProductModal from "./ProductModal";
+import { useDraftRecovery } from "./useDraftRecovery";
+import { draftVersion, type DraftResourceBinding } from "@/lib/admin-draft-recovery";
+import { DraftFileDiscardButton } from "./DraftRecoveryNotice";
 import { createClient } from "@/utils/supabase/client";
 import { clickToImagePercent, computeContainedImageRect } from "@/lib/photo-hotspot-utils";
 import {
@@ -101,6 +106,39 @@ export interface ProductFormValues {
   isStoreVisible: boolean;
 }
 
+interface ProductDraftState {
+  form: ProductFormValues;
+  documents: TechDocItem[];
+  hotspots: HotspotItem[];
+  photoHotspots: PhotoHotspotItem[];
+  editingHotspot: HotspotItem | null;
+  editingPhotoHotspot: PhotoHotspotItem | null;
+  isPlacingHotspot: boolean;
+  isPlacingPhotoHotspot: boolean;
+  selectedPhoto: string;
+  completedDocuments: WeakSet<TechDocItem>;
+  completedDeletes: Set<string>;
+  initialDocumentIds: string[];
+  readonlyDocuments: TechDocItem[];
+  documentRuntime: TechnicalDocsRuntime;
+  primarySaved: boolean;
+  needsReview: boolean;
+  warnings: string[];
+  serverVersion?: string;
+  serverRecord?: ProductRow;
+}
+
+function productDraft(product: ProductRow | undefined, productType: ProductType, docs: TechDocRow[], variants: VariantRow[], hotspots: HotspotItem[], photoHotspots: PhotoHotspotItem[]): ProductDraftState {
+  return {
+    form: { ...toFormValues(product, productType), variants },
+    documents: docs.map(doc => ({ id: doc.id, title: doc.title, fileType: doc.file_type, fileUrl: doc.file_url, storagePath: doc.storage_path, fileSizeKb: doc.file_size_kb, requiresLead: doc.requires_lead })),
+    hotspots, photoHotspots, editingHotspot: null, editingPhotoHotspot: null,
+    isPlacingHotspot: false, isPlacingPhotoHotspot: false, selectedPhoto: "",
+    completedDocuments: new WeakSet(), completedDeletes: new Set(), initialDocumentIds: docs.map(doc => doc.id), readonlyDocuments: [], documentRuntime: { pendingUploads: new Map() },
+    primarySaved: false, needsReview: false, warnings: [], serverVersion: draftVersion(product), serverRecord: product,
+  };
+}
+
 function toFormValues(product: ProductRow | undefined, productType: ProductType): ProductFormValues {
   const attributes = productType === "sparepart" ? product : undefined;
   return {
@@ -171,21 +209,27 @@ const normalizeHex = (value: string, fallback: string) => {
 
 async function uploadToMedia(
   file: File,
-  options: { pathPrefix: string; contentType: string; errorContext: string }
+  options: { pathPrefix: string; contentType: string; errorContext: string; recovery?: DraftResourceBinding }
 ): Promise<string> {
   const supabase = createClient();
+  const retained = { kind: options.contentType.startsWith("image/") ? "image" as const : "document" as const, file, name: file.name, operationId: crypto.randomUUID(), stage: "selected" as const };
+  options.recovery?.update(retained);
 
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
+  if (options.recovery?.isCurrent && !options.recovery.isCurrent()) throw new Error("Editor berubah; unggahan tidak dilanjutkan.");
+  if (options.recovery?.ownerId && session.user.id !== options.recovery.ownerId) throw new Error("Identitas sesi berubah; unggahan tidak dilanjutkan.");
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").toLowerCase();
   const path = `${options.pathPrefix}/${Date.now()}-${safeName}`;
+  options.recovery?.update({ ...retained, stage: "uploading", bucket: "media", path });
   const { error } = await supabase.storage.from("media").upload(path, file, {
     contentType: options.contentType,
     upsert: false,
   });
+  if (options.recovery?.isCurrent && !options.recovery.isCurrent()) throw new Error("Editor berubah; status unggahan perlu ditinjau.");
   if (error) {
     if (error.message.toLowerCase().includes("row-level security")) {
       throw new Error(
@@ -195,16 +239,20 @@ async function uploadToMedia(
     throw new Error(`Gagal mengunggah ${options.errorContext}. ${error.message}`);
   }
   const { data } = supabase.storage.from("media").getPublicUrl(path);
+  if (!data.publicUrl) throw new Error("URL unggahan belum terkonfirmasi. Tinjau file tersimpan sebelum mengulang.");
+  options.recovery?.update({ ...retained, stage: "uploaded", bucket: "media", path, reference: data.publicUrl });
   return data.publicUrl;
 }
 
 function ColorField({
+  id,
   label,
   value,
   fallback,
   onChange,
   errorMessage,
 }: {
+  id: string;
   label: string;
   value: string;
   fallback: string;
@@ -214,11 +262,12 @@ function ColorField({
   const normalized = /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   return (
     <div>
-      <label className={labelClass}>{label}</label>
+      <label htmlFor={id} className={labelClass}>{label}</label>
       <div className="flex items-center gap-3">
         <div className="relative flex-shrink-0">
           <input
             type="color"
+            aria-label={`Pilih ${label.toLowerCase()}`}
             className="w-12 h-11 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
             value={normalized}
             onChange={(e) => onChange(e.target.value)}
@@ -229,6 +278,7 @@ function ColorField({
           />
         </div>
         <input
+          id={id} aria-invalid={Boolean(errorMessage)} aria-describedby={errorMessage ? id + "-error" : undefined}
           className={`${inputClass} font-mono`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -237,7 +287,7 @@ function ColorField({
           maxLength={7}
         />
       </div>
-      <FieldError message={errorMessage} />
+      {errorMessage && <p id={id + "-error"} className="mt-1 text-xs text-red-700 dark:text-red-300">{errorMessage}</p>}
     </div>
   );
 }
@@ -312,6 +362,13 @@ export default function ProductForm({
   initialPhotoHotspots = [],
   onBeforeNavigate,
   onSavingChange,
+  onDirtyChange,
+  onActivityChange,
+  onBeforeLeave,
+  onRecoveryDiscard,
+  onSourceSaved,
+  onRecoverySource,
+  createInstanceId,
 }: {
   productType: ProductType;
   initial?: ProductRow;
@@ -322,9 +379,22 @@ export default function ProductForm({
   initialPhotoHotspots?: PhotoHotspotItem[];
   onBeforeNavigate?: () => Promise<boolean>;
   onSavingChange?: (saving: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onActivityChange?: (active: boolean) => void;
+  onBeforeLeave?: () => Promise<boolean>;
+  onRecoveryDiscard?: (discard: (() => boolean) | null) => void;
+  onSourceSaved?: () => void;
+  onRecoverySource?: (record: ProductRow) => void;
+  createInstanceId?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const [recoveryBaseline, setRecoveryBaseline] = useState(() => productDraft(initial, productType, initialDocuments, initialVariants, initialHotspots, initialPhotoHotspots));
+  const [documentRuntime, setDocumentRuntime] = useState(recoveryBaseline.documentRuntime);
+  const [mediaVersion, setMediaVersion] = useState(0);
+  const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
+  const [closing, setClosing] = useState(false);
+  const uploadLocks = useRef(new Set<string>());
   const [form, setForm] = useState<ProductFormValues>(() => ({
     ...toFormValues(initial, productType),
     variants: initialVariants,
@@ -359,6 +429,52 @@ export default function ProductForm({
   const [editingPhotoHotspot, setEditingPhotoHotspot] = useState<PhotoHotspotItem | null>(null);
   const [isPlacingPhotoHotspot, setIsPlacingPhotoHotspot] = useState(false);
   const [selectedPhotoForHotspot, setSelectedPhotoForHotspot] = useState<string>("");
+  const saveLock = useRef(false);
+  const completedDocuments = useRef(new WeakSet<TechDocItem>());
+  const completedDeletes = useRef(new Set<string>());
+  const initialDocumentIds = useRef(initialDocuments.map(document => document.id).filter(Boolean));
+  const [readonlyDocuments, setReadonlyDocuments] = useState<TechDocItem[]>([]);
+  const [primarySaved, setPrimarySaved] = useState(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const allUploads = uploading || galleryUploading || brochureUploading || modelUploading || documentsUploading;
+  const activity = saving || allUploads || Boolean(editingHotspot || editingPhotoHotspot);
+  const [formRef, editor] = useEditorialForm({ value: [form, documents, hotspots, photoHotspots], busy: saving || Boolean(editingHotspot || editingPhotoHotspot), uploading: allUploads, navigation: !onBeforeLeave, errors,
+    labels: { name: "Nama", slug: "Slug", brand: "Merek", brandId: "Merek", category: "Kategori", description: "Deskripsi", brandColor: "Warna merek", categoryColor: "Warna kategori", imageUrl: "Gambar utama", sku: "SKU", price: "Harga", compareAtPrice: "Harga coret", stock: "Stok", lowStockThreshold: "Batas stok menipis", minPurchaseQty: "Minimum pembelian", unit: "Satuan jual", length: "Panjang", width: "Lebar", height: "Tinggi", dimensionUnit: "Satuan dimensi", dimensionsNote: "Catatan dimensi", weightGrams: "Berat", seoTitle: "Judul SEO", seoDescription: "Deskripsi SEO" },
+    ids: { minPurchaseQty: "attribute-minimum", unit: "attribute-unit", length: "attribute-length", width: "attribute-width", height: "attribute-height", dimensionUnit: "attribute-dimension-unit", dimensionsNote: "attribute-note", weightGrams: "attribute-weight" } });
+  const recoveryValue: ProductDraftState = { form, documents, hotspots, photoHotspots, editingHotspot, editingPhotoHotspot, isPlacingHotspot, isPlacingPhotoHotspot, selectedPhoto: selectedPhotoForHotspot,
+    completedDocuments: recoveryBaseline.completedDocuments, completedDeletes: recoveryBaseline.completedDeletes, initialDocumentIds: recoveryBaseline.initialDocumentIds,
+    readonlyDocuments, documentRuntime, primarySaved, needsReview, warnings: saveWarnings, serverVersion: recoveryBaseline.serverVersion, serverRecord: recoveryBaseline.serverRecord };
+  const recovery = useDraftRecovery({ enabled: !closing, identity: { kind: productType === "sparepart" ? "product-component" : "product-b2b", recordId: initial?.id ?? null, instanceId: createInstanceId },
+    value: recoveryValue, baseline: recoveryBaseline, version: recoveryBaseline.serverVersion, dirty: editor.dirty || Boolean(editingHotspot || editingPhotoHotspot) || primarySaved || needsReview,
+    safety: saving || needsReview ? "unknown" : primarySaved ? "partial" : "dirty", localResourceBusy: allUploads && !saving,
+    capture: () => ({ ...recoveryValue, completedDocuments: completedDocuments.current, completedDeletes: completedDeletes.current, initialDocumentIds: initialDocumentIds.current }),
+    resolveRecordId: value => value.form.id,
+    onRestored: editor.focus,
+    normalizeSource: source => {
+      const row = source.record as unknown as ProductRow;
+      const variants = (source.children.product_variants ?? []).map(value => {
+        const item = value as Record<string, unknown>;
+        return { id: String(item.id), label: String(item.label ?? ""), sku: String(item.sku ?? ""), price_override: item.price_override == null ? "" : String(item.price_override), stock: item.stock == null ? "0" : String(item.stock), variant_group: String(item.variant_group ?? "") };
+      });
+      const latestHotspots = (source.children.product_hotspots ?? []).map(value => { const item = value as HotspotItem; return { id: item.id, _tempKey: item.id!, position_x: item.position_x, position_y: item.position_y, position_z: item.position_z, title: item.title, description: item.description }; });
+      const latestPhotos = (source.children.product_photo_hotspots ?? []).map(value => { const item = value as PhotoHotspotItem; return { id: item.id, _tempKey: item.id!, target_image_url: item.target_image_url, position_x: item.position_x, position_y: item.position_y, title: item.title, description: item.description, callout_image_url: item.callout_image_url }; });
+      return productDraft(row, productType, (source.children.technical_documents ?? []) as TechDocRow[], variants, latestHotspots, latestPhotos);
+    },
+    apply: (next, mode, originalBaseline) => {
+      setForm(next.form); setDocuments(next.documents); setHotspots(next.hotspots); setPhotoHotspots(next.photoHotspots);
+      setEditingHotspot(next.editingHotspot); setEditingPhotoHotspot(next.editingPhotoHotspot); setIsPlacingHotspot(next.isPlacingHotspot); setIsPlacingPhotoHotspot(next.isPlacingPhotoHotspot); setSelectedPhotoForHotspot(next.selectedPhoto);
+      completedDocuments.current = next.completedDocuments; completedDeletes.current = next.completedDeletes; initialDocumentIds.current = next.initialDocumentIds;
+      setReadonlyDocuments(next.readonlyDocuments); setDocumentRuntime(next.documentRuntime); setPrimarySaved(next.primarySaved); setNeedsReview(next.needsReview || mode === "review"); setSaveWarnings(next.warnings);
+      setSaving(false); setClosing(false); saveLock.current = false; uploadLocks.current.clear(); setUploading(false); setGalleryUploading(false); setBrochureUploading(false); setModelUploading(false); setDocumentsUploading(false); setMediaVersion(version => version + 1); setErrors({});
+      if (mode === "reset") { setRecoveryBaseline(next); editor.reset([next.form, next.documents, next.hotspots, next.photoHotspots]); if (next.serverRecord) onRecoverySource?.(next.serverRecord); }
+      else if (originalBaseline) { setRecoveryBaseline(originalBaseline); editor.reset([originalBaseline.form, originalBaseline.documents, originalBaseline.hotspots, originalBaseline.photoHotspots]); }
+    },
+  });
+  const recoveryDirty = editor.dirty || Boolean(recovery.candidate) || recovery.hasResources;
+  const reportedActivity = recovery.blocked ? saving || allUploads : activity;
+  useLayoutEffect(() => { onDirtyChange?.(recoveryDirty); }, [recoveryDirty, onDirtyChange]);
+  useLayoutEffect(() => { onActivityChange?.(reportedActivity); }, [reportedActivity, onActivityChange]);
+  useLayoutEffect(() => { onRecoveryDiscard?.(recovery.accept); return () => onRecoveryDiscard?.(null); }, [onRecoveryDiscard, recovery.accept]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -449,7 +565,7 @@ export default function ProductForm({
   };
 
   const handleFileChange = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || recovery.blocked || uploadLocks.current.has("image")) return;
     setUploadError("");
     if (!file.type.startsWith("image/")) {
       setUploadError("File harus berupa gambar (PNG, JPG, WEBP, dll).");
@@ -459,6 +575,9 @@ export default function ProductForm({
       setUploadError("Ukuran gambar maksimal 5MB.");
       return;
     }
+    const binding = recovery.resource("asset:image");
+    const retained = { kind: "image" as const, file, name: file.name, operationId: crypto.randomUUID(), stage: "selected" as const };
+    binding.update(retained); uploadLocks.current.add("image");
     setUploading(true);
     try {
       const supabase = createClient();
@@ -466,6 +585,8 @@ export default function ProductForm({
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      if (binding.isCurrent && !binding.isCurrent()) return;
+      if (binding.ownerId && session?.user.id !== binding.ownerId) return;
       if (!session) {
         setUploadError("Sesi Anda telah berakhir. Silakan masuk kembali.");
         return;
@@ -473,10 +594,12 @@ export default function ProductForm({
 
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").toLowerCase();
       const path = `products/${productType}/${Date.now()}-${safeName}`;
+      binding.update({ ...retained, stage: "uploading", bucket: "media", path });
       const { error } = await supabase.storage.from("media").upload(path, file, {
         contentType: file.type,
         upsert: false,
       });
+      if (binding.isCurrent && !binding.isCurrent()) return;
       if (error) {
         if (error.message.toLowerCase().includes("row-level security")) {
           setUploadError("Gagal mengunggah: kebijakan akses storage belum diterapkan di Supabase (jalankan migrasi 0004).");
@@ -486,16 +609,19 @@ export default function ProductForm({
         return;
       }
       const { data } = supabase.storage.from("media").getPublicUrl(path);
+      if (!data.publicUrl) { setUploadError("URL unggahan belum terkonfirmasi. Tinjau file tersimpan sebelum mengulang."); return; }
+      binding.update({ ...retained, stage: "uploaded", bucket: "media", path, reference: data.publicUrl });
       set("imageUrl", data.publicUrl);
     } catch {
+      if (binding.isCurrent && !binding.isCurrent()) return;
       setUploadError("Terjadi kesalahan saat mengunggah gambar.");
 } finally {
-      setUploading(false);
+      if (binding.isCurrent?.() ?? true) { uploadLocks.current.delete("image"); setUploading(false); }
     }
   };
 
   const handleBrochureChange = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || recovery.blocked || uploadLocks.current.has("brochure")) return;
     setBrochureUploadError("");
     const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     if (!isPdf) {
@@ -506,23 +632,26 @@ export default function ProductForm({
       setBrochureUploadError("Ukuran file PDF maksimal 10MB.");
       return;
     }
-    setBrochureUploading(true);
+    const binding = recovery.resource("asset:brochure");
+    uploadLocks.current.add("brochure"); setBrochureUploading(true);
     try {
       const publicUrl = await uploadToMedia(file, {
         pathPrefix: `brochures/${productType}`,
         contentType: "application/pdf",
         errorContext: "PDF",
+        recovery: binding,
       });
       set("brochureUrl", publicUrl);
     } catch (e) {
+      if (binding.isCurrent && !binding.isCurrent()) return;
       setBrochureUploadError(e instanceof Error ? e.message : "Terjadi kesalahan saat mengunggah PDF.");
     } finally {
-      setBrochureUploading(false);
+      if (binding.isCurrent?.() ?? true) { uploadLocks.current.delete("brochure"); setBrochureUploading(false); }
     }
   };
 
   const handleModelChange = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || recovery.blocked || uploadLocks.current.has("model")) return;
     setModelUploadError("");
     const isGlb = /\.glb$/i.test(file.name);
     if (!isGlb) {
@@ -533,18 +662,21 @@ export default function ProductForm({
       setModelUploadError("Ukuran file model 3D maksimal 25MB.");
       return;
     }
-    setModelUploading(true);
+    const binding = recovery.resource("asset:model");
+    uploadLocks.current.add("model"); setModelUploading(true);
     try {
       const publicUrl = await uploadToMedia(file, {
         pathPrefix: `models/${productType}`,
         contentType: "model/gltf-binary",
         errorContext: "model 3D",
+        recovery: binding,
       });
       set("model3dUrl", publicUrl);
     } catch (e) {
+      if (binding.isCurrent && !binding.isCurrent()) return;
       setModelUploadError(e instanceof Error ? e.message : "Terjadi kesalahan saat mengunggah model 3D.");
     } finally {
-      setModelUploading(false);
+      if (binding.isCurrent?.() ?? true) { uploadLocks.current.delete("model"); setModelUploading(false); }
     }
   };
 
@@ -560,18 +692,20 @@ export default function ProductForm({
     });
   };
 
-  const handleGalleryUpload = async (file?: File) => {
-    if (!file) return;
+  const handleGalleryUpload = async (file?: File, resourceKey?: string) => {
+    if (!file || recovery.blocked || uploadLocks.current.has("gallery")) return;
     if (file.size > 5 * 1024 * 1024) {
       toast("error", "Ukuran foto galeri maksimal 5MB.");
       return;
     }
-    setGalleryUploading(true);
+    const binding = recovery.resource(resourceKey ?? `asset:gallery:${crypto.randomUUID()}`);
+    uploadLocks.current.add("gallery"); setGalleryUploading(true);
     try {
       const publicUrl = await uploadToMedia(file, {
         pathPrefix: "products/gallery",
         contentType: file.type || "image/jpeg",
         errorContext: "foto galeri",
+        recovery: binding,
       });
       setForm((prev) => ({
         ...prev,
@@ -579,9 +713,10 @@ export default function ProductForm({
       }));
       toast("success", "Foto galeri berhasil ditambahkan.");
     } catch (err: unknown) {
+      if (binding.isCurrent && !binding.isCurrent()) return;
       toast("error", err instanceof Error ? err.message : "Gagal mengunggah foto galeri.");
     } finally {
-      setGalleryUploading(false);
+      if (binding.isCurrent?.() ?? true) { uploadLocks.current.delete("gallery"); setGalleryUploading(false); }
     }
   };
 
@@ -589,11 +724,23 @@ export default function ProductForm({
   // Hotspots whose target_image_url no longer exists become "orphans" and are shown
   // with a warning badge in admin. Public side filters them out automatically.
   const handleRemoveGalleryImage = (urlToRemove: string) => {
+    recovery.resources.forEach(([key, resource]) => { if (resource.reference === urlToRemove && resource.stage === "uploaded") recovery.resource(key).update(null); });
     setForm((prev) => ({
       ...prev,
       gallery: prev.gallery.filter((u) => u !== urlToRemove),
     }));
     // DO NOT delete photoHotspots — they become orphans
+  };
+
+  const handleResumeAsset = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const key = event.currentTarget.dataset.draftAsset;
+    const resource = recovery.resources.find(([name]) => name === key)?.[1];
+    if (!key || !resource || recovery.blocked || closing) return;
+    const file = resource.file instanceof File ? resource.file : new File([resource.file], resource.name, { type: resource.file.type });
+    if (key === "asset:image") void handleFileChange(file);
+    else if (key === "asset:brochure") void handleBrochureChange(file);
+    else if (key === "asset:model") void handleModelChange(file);
+    else if (key.startsWith("asset:gallery:")) void handleGalleryUpload(file, key);
   };
 
   // Patch 1: Coordinate system — use actual image rect for accurate placement
@@ -650,19 +797,23 @@ export default function ProductForm({
   }, [recalcMarkerPositions]);
 
   const handleSubmit = async () => {
-    if (saving || (onBeforeNavigate && !await onBeforeNavigate())) return;
-    if (documentsUploading) {
-      toast("error", "Tunggu hingga unggahan dokumen selesai.");
+    if (saveLock.current || saving || needsReview || recovery.submitBlocked || closing) return;
+    saveLock.current = true;
+    try {
+    if (onBeforeNavigate && !await onBeforeNavigate()) return;
+    if (allUploads) {
+      editor.report("Tunggu hingga seluruh unggahan selesai sebelum menyimpan.");
       return;
     }
     if (documents.some((doc) => (doc.id || doc.title.trim() || doc.fileUrl || doc.storagePath)
       && (!doc.title.trim()
         || !(doc.requiresLead ? doc.storagePath && !doc.fileUrl : doc.fileUrl && !doc.storagePath)))) {
-      toast("error", "Unggah ulang dokumen sesuai jenis aksesnya sebelum menyimpan.");
+      editor.report("Lengkapi judul dan unggahan dokumen sesuai jenis akses sebelum menyimpan. Draft tetap tersedia.");
       return;
     }
     setSaving(true);
     setErrors({});
+    setSaveWarnings([]);
 
     const variantsPayload = form.variants.filter((v) => v.label.trim());
 
@@ -709,11 +860,17 @@ export default function ProductForm({
     } : sourcePayload;
 
     const result = await upsertProduct(payload, variantsPayload, hotspotsPayload, photoHotspotsPayload);
+    if (!recovery.isCurrent()) return;
     if (!result.success) {
       setSaving(false);
       setErrors(result.errors ?? {});
+      editor.report(result.message);
       return;
     }
+
+    setPrimarySaved(true);
+    const hadId = Boolean(form.id);
+    if (result.productId && !form.id) setForm(previous => ({ ...previous, id: result.productId }));
 
     if (result.variantWarning) {
       toast("error", result.variantWarning);
@@ -724,35 +881,45 @@ export default function ProductForm({
     if (result.photoHotspotWarning) {
       toast("error", result.photoHotspotWarning);
     }
+    const warnings = [result.variantWarning, result.hotspotWarning, result.photoHotspotWarning].filter(Boolean);
+    if (warnings.length) { setSaveWarnings(warnings as string[]); editor.report("Data utama tersimpan, tetapi bagian turunan belum selesai. " + warnings.join(" ") + " Draft tetap tersedia untuk diperiksa dan disimpan kembali."); return; }
 
     const productId = result.productId ?? form.id;
-    if (!initial && !isSparepart) {
+    if (!hadId && !isSparepart) {
       setSaving(false);
       if (!productId) {
         toast("error", "Produk tersimpan, tetapi ID produk tidak tersedia. Muat ulang daftar produk sebelum melanjutkan.");
         return;
       }
+      saveLock.current = false;
+      setClosing(true);
       router.push(`/admin/produk/${encodeURIComponent(productId)}?created=1`);
+      if (recovery.completeCreate(productId)) onSourceSaved?.();
       return;
     }
 
     if (productId && !isSparepart) {
       try {
-        const existingIds = initialDocuments.map((d) => d.id).filter(Boolean);
+      const existingIds = initialDocumentIds.current;
         const currentIds = documents.filter((d) => d.id).map((d) => d.id);
 
         for (const docId of existingIds) {
-          if (!currentIds.includes(docId)) {
+          if (!currentIds.includes(docId) && !completedDeletes.current.has(docId!)) {
             const deletion = await deleteTechnicalDocument(docId!, productId);
+            if (!recovery.isCurrent()) return;
             if (!deletion.success) {
               setSaving(false);
               toast("error", deletion.message);
+              setSaveWarnings([deletion.message]);
+              editor.report("Data utama tersimpan. Penghapusan dokumen belum selesai: " + deletion.message);
               return;
             }
+            completedDeletes.current.add(docId!);
           }
         }
 
         for (const doc of documents) {
+          if (completedDocuments.current.has(doc)) continue;
           if (doc.title.trim() && (doc.fileUrl || doc.storagePath)) {
             const saved = await upsertTechnicalDocument({
               id: doc.id,
@@ -764,57 +931,84 @@ export default function ProductForm({
               fileSizeKb: doc.fileSizeKb ?? undefined,
               requiresLead: doc.requiresLead,
             });
+            if (!recovery.isCurrent()) return;
             if (!saved.success) {
               setSaving(false);
               toast("error", saved.message);
+              setSaveWarnings([saved.message]);
+              editor.report("Data utama tersimpan. Sebagian dokumen belum selesai: " + saved.message + " Simpan kembali hanya setelah memeriksa draft; dokumen yang sudah dikonfirmasi tidak diulang.");
               return;
             }
+            completedDocuments.current.add(doc);
+            setReadonlyDocuments(previous => [...previous, doc]);
           }
         }
       } catch {
+        if (!recovery.isCurrent()) return;
         setSaving(false);
-        toast("error", "Dokumen belum dapat disimpan. Silakan coba lagi.");
+        setNeedsReview(true);
+        setSaveWarnings(["Status penyimpanan dokumen belum terkonfirmasi."]);
+        editor.report("Data utama tersimpan, tetapi status penyimpanan dokumen belum dapat dikonfirmasi. Muat ulang data tersimpan sebelum mengulang agar tidak membuat dokumen ganda. Draft tetap terlihat.");
         return;
       }
     }
 
     setSaving(false);
+    saveLock.current = false;
+    setClosing(true);
+    if (initial?.id ? recovery.accept() : recovery.completeCreate(productId)) onSourceSaved?.();
+    editor.accept();
     router.push(isSparepart ? "/admin/sparepart" : "/admin/produk");
     router.refresh();
+    } catch {
+      if (!recovery.isCurrent()) return;
+      setNeedsReview(true);
+      editor.report("Penyimpanan belum dapat dikonfirmasi. Draft tetap tersedia. Periksa data tersimpan dengan memuat ulang sebelum mencoba kembali; tidak ada pengulangan otomatis.");
+    } finally { if (recovery.isCurrent()) { saveLock.current = false; setSaving(false); } }
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {Object.keys(errors).length > 0 && (
-        <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-3">
-          <p className="text-sm font-semibold text-red-600 dark:text-red-400 mb-1">Terdapat kesalahan pada isian:</p>
-          <ul className="list-disc list-inside space-y-0.5">
-            {Object.entries(errors).map(([k, v]) => (
-              <li key={k} className="text-xs text-red-600 dark:text-red-400">
-                {k}: {v}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <div ref={formRef} className="max-w-4xl min-w-0 space-y-6" aria-busy={saving}>
+      {recovery.feedback}
+      {recovery.resources.some(([key]) => key.startsWith("asset:") || key.startsWith("photo-callout:")) && <section aria-label="Aset draf sementara" className="space-y-3 rounded-xl border border-slate-300 p-4 text-sm dark:border-slate-700">
+        <h2 className="font-semibold">Aset draf dalam memori</h2>
+        {recovery.resources.filter(([key]) => key.startsWith("asset:") || key.startsWith("photo-callout:")).map(([key, resource]) => <div key={key} className="space-y-2 [overflow-wrap:anywhere]">
+          <p>{resource.name} · {resource.stage === "selected" ? "File lokal belum dikirim" : resource.stage === "uploaded" ? "Unggahan terkonfirmasi; metadata belum tentu tersimpan" : "Status unggahan belum terkonfirmasi"}</p>
+          {resource.previewUrl && resource.file.type.startsWith("image/") &&
+            // eslint-disable-next-line @next/next/no-img-element -- Local RAM-only Blob preview.
+            <img src={resource.previewUrl} alt={`Pratinjau draf ${resource.name}`} className="h-24 max-w-full rounded border border-slate-300 object-contain" />}
+          {key.startsWith("asset:") && <div className="flex flex-wrap gap-2"><DraftFileDiscardButton key={resource.operationId} recovery={recovery.resource(key)} disabled={recovery.blocked || closing || allUploads} />
+            {resource.stage === "selected" && <button type="button" data-draft-asset={key} disabled={recovery.blocked || closing || allUploads} className={buttonClass("secondary", "sm")} onClick={handleResumeAsset}>Lanjutkan File Draf</button>}
+          </div>}
+        </div>)}
+      </section>}
+      {recovery.reviewOnly && recovery.candidate?.value.editingHotspot && <section className="rounded-lg border border-slate-300 p-3 text-sm dark:border-slate-700"><h3 className="font-semibold">Draf hotspot untuk ditinjau</h3><p>{recovery.candidate.value.editingHotspot.title}</p><p className="whitespace-pre-wrap">{recovery.candidate.value.editingHotspot.description}</p><p>Posisi: {recovery.candidate.value.editingHotspot.position_x}, {recovery.candidate.value.editingHotspot.position_y}, {recovery.candidate.value.editingHotspot.position_z}</p></section>}
+      {recovery.reviewOnly && recovery.candidate?.value.editingPhotoHotspot && <section className="rounded-lg border border-slate-300 p-3 text-sm dark:border-slate-700"><h3 className="font-semibold">Draf marker foto untuk ditinjau</h3><p>{recovery.candidate.value.editingPhotoHotspot.title}</p><p className="whitespace-pre-wrap">{recovery.candidate.value.editingPhotoHotspot.description}</p><p>Posisi: {recovery.candidate.value.editingPhotoHotspot.position_x}%, {recovery.candidate.value.editingPhotoHotspot.position_y}%</p></section>}
+      {editor.feedback}
+      <p className="text-sm text-slate-600 dark:text-slate-300">Nama, slug, merek, kategori, deskripsi, dan warna wajib sesuai validasi. Simpan Konten Utama terpisah dari terjemahan. Harga dan stok mengikuti metode pemenuhan existing.</p>
+      {primarySaved && <div role="status" className="space-y-2 rounded-lg border border-teal-300 p-3 text-sm text-slate-800 dark:text-slate-100"><p>Data utama tersimpan. Periksa feedback bagian turunan; status ini bukan jaminan semua bagian telah selesai.</p>{form.id && <a href={`/admin/${isSparepart ? "sparepart" : "produk"}/${encodeURIComponent(form.id)}`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>Buka data tersimpan di tab baru (draft ini tetap tersedia)</a>}</div>}
+      {needsReview && <button type="button" className={buttonClass("secondary")} onClick={() => window.location.reload()}>Muat ulang data tersimpan (draft lokal akan dibuang)</button>}
+      <fieldset disabled={saving || needsReview || recovery.blocked || closing} className="contents">
 
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-5">Informasi Dasar</h2>
         <div className="grid sm:grid-cols-2 gap-5">
 <div>
-            <label className={labelClass}>{isSparepart ? "Nama Komponen" : "Nama Produk"}</label>
+            <label htmlFor={editor.id("name")} className={labelClass}>{isSparepart ? "Nama Komponen" : "Nama Produk"}</label>
             <input
+              {...editor.field("name", true)}
               className={inputClass}
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
               placeholder={isSparepart ? "Sensor Ultra Sonik" : "Nama produk"}
             />
-            <FieldError message={errors.name} />
+            {editor.error("name")}
           </div>
           <div>
-            <label className={labelClass}>Slug (URL)</label>
+            <label htmlFor={editor.id("slug")} className={labelClass}>Slug (URL)</label>
             <div className="flex items-stretch gap-2">
               <input
+                {...editor.field("slug", true)}
                 className={inputClass}
                 value={form.slug}
                 onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
@@ -831,11 +1025,12 @@ export default function ProductForm({
                 Auto
               </button>
             </div>
-            <FieldError message={errors.slug} />
+            {editor.error("slug")}
           </div>
 <div>
-            <label className={labelClass}>Merek</label>
+            <label htmlFor={editor.id("brand")} className={labelClass}>Merek</label>
             <select
+              {...editor.field("brand", true)}
               className={inputClass}
               value={brandSelection || "__custom__"}
               onChange={(e) => handleBrandSelect(e.target.value)}
@@ -861,13 +1056,14 @@ export default function ProductForm({
               </p>
             ) : (
               <input
+                aria-label="Nama merek manual" aria-required="true" aria-invalid={Boolean(errors.brand)} aria-describedby={errors.brand ? editor.id("brand") + "-error" : undefined}
                 className={`${inputClass} mt-2`}
                 value={form.brand}
                 onChange={(e) => set("brand", e.target.value)}
                 placeholder="Talpha"
               />
             )}
-            <FieldError message={errors.brand} />
+            {editor.error("brand")}
             {isSparepart && (
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                 Merek unit yang kompatibel dengan komponen ini (mis. Talpha, Cylab, Ullun, Epal).
@@ -875,13 +1071,14 @@ export default function ProductForm({
             )}
           </div>
           <div>
-            <label className={labelClass}>Kategori</label>
-            <input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="IoT Monitoring" />
-            <FieldError message={errors.category} />
+            <label htmlFor={editor.id("category")} className={labelClass}>Kategori</label>
+            <input {...editor.field("category", true)} className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="IoT Monitoring" />
+            {editor.error("category")}
           </div>
           <div>
-            <label className={labelClass}>Metode Pemenuhan</label>
+            <label htmlFor={editor.id("fulfillmentType")} className={labelClass}>Metode Pemenuhan</label>
             <select
+              {...editor.field("fulfillmentType")}
               className={inputClass}
               value={form.fulfillmentType}
               onChange={(e) => set("fulfillmentType", e.target.value as FulfillmentType)}
@@ -892,9 +1089,10 @@ export default function ProductForm({
                 </option>
               ))}
             </select>
-            <FieldError message={errors.fulfillmentType} />
+            {editor.error("fulfillmentType")}
           </div>
           <ColorField
+            id={editor.id("brandColor")}
             label="Warna Merek"
             value={form.brandColor}
             fallback="#0EA5A0"
@@ -902,6 +1100,7 @@ export default function ProductForm({
             errorMessage={errors.brandColor}
           />
           <ColorField
+            id={editor.id("categoryColor")}
             label="Warna Kategori"
             value={form.categoryColor}
             fallback="#0B1F3A"
@@ -909,8 +1108,9 @@ export default function ProductForm({
             errorMessage={errors.categoryColor}
           />
           <div className="sm:col-span-2">
-            <label className={labelClass}>Gambar Produk</label>
+            <label htmlFor={editor.id("imageUrl")} className={labelClass}>Gambar Produk</label>
             <input
+              {...editor.field("imageUrl")}
               ref={fileInputRef}
               type="file"
               accept="image/*"
@@ -921,6 +1121,7 @@ export default function ProductForm({
               }}
             />
             <button
+              id={editor.id("imageUrl") + "-browse"}
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
@@ -1021,14 +1222,15 @@ export default function ProductForm({
             )}
           </div>
           <div className="sm:col-span-2">
-            <label className={labelClass}>Deskripsi</label>
+            <label htmlFor={editor.id("description")} className={labelClass}>Deskripsi</label>
             <textarea
+              {...editor.field("description", true)}
               className={`${inputClass} min-h-[110px]`}
               value={form.description}
 onChange={(e) => set("description", e.target.value)}
               placeholder={isSparepart ? "Deskripsi komponen" : "Deskripsi produk"}
             />
-            <FieldError message={errors.description} />
+            {editor.error("description")}
           </div>
         </div>
       </section>
@@ -1366,6 +1568,7 @@ onChange={(e) => set("description", e.target.value)}
                               </span>
                               {allProductImages.length > 0 && (
                                 <select
+                                  aria-label={`Pindahkan foto target ${ph.title || "marker"}`}
                                   className="block w-full text-[10px] rounded border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-1 py-0.5"
                                   value=""
                                   onChange={(e) => {
@@ -1433,9 +1636,11 @@ onChange={(e) => set("description", e.target.value)}
             </div>
           )}
 
-          {editingPhotoHotspot && (
+          {editingPhotoHotspot && !recovery.blocked && (
             <PhotoHotspotModal
               hotspot={editingPhotoHotspot}
+              recovery={recovery.resource(`photo-callout:${editingPhotoHotspot._tempKey}`)}
+              onDraftChange={draft => setEditingPhotoHotspot(current => current ? { ...current, ...draft } : current)}
               onSave={({ title, description, callout_image_url }) => {
                 setPhotoHotspots((prev) => {
                   const exists = prev.some((x) => x._tempKey === editingPhotoHotspot._tempKey);
@@ -1458,7 +1663,7 @@ onChange={(e) => set("description", e.target.value)}
                 });
                 setEditingPhotoHotspot(null);
               }}
-              onClose={() => setEditingPhotoHotspot(null)}
+               onClose={() => { const binding = recovery.resource(`photo-callout:${editingPhotoHotspot._tempKey}`); if (binding.snapshot?.stage !== "uploading" && binding.snapshot?.stage !== "unknown") binding.update(null); setEditingPhotoHotspot(null); }}
             />
           )}
         </section>
@@ -1562,9 +1767,10 @@ onChange={(e) => set("description", e.target.value)}
             </div>
           )}
 
-          {editingHotspot && (
+          {editingHotspot && !recovery.blocked && (
             <HotspotModal
               hotspot={editingHotspot}
+              onDraftChange={draft => setEditingHotspot(current => current ? { ...current, ...draft } : current)}
               onSave={(title, description) => {
                 setHotspots((prev) => {
                   const exists = prev.some((x) => x._tempKey === editingHotspot._tempKey);
@@ -1590,11 +1796,15 @@ onChange={(e) => set("description", e.target.value)}
             Kelola dokumen teknis (datasheet, manual, CAD, sertifikat, firmware) yang bisa diunduh oleh pelanggan B2B.
           </p>
           <TechnicalDocsManager
+            key={mediaVersion}
+            runtime={documentRuntime}
+            recovery={(document, index) => recovery.resource(`document:${document.id ?? document._draftKey ?? index}`)}
             productId={form.id}
             documents={documents}
             onChange={setDocuments}
             onUploadingChange={setDocumentsUploading}
-            saving={saving}
+            saving={saving || needsReview || recovery.blocked}
+            readonlyDocuments={readonlyDocuments}
           />
         </section>
       )}
@@ -1607,44 +1817,44 @@ onChange={(e) => set("description", e.target.value)}
         <div className="grid sm:grid-cols-2 gap-5">
           <div>
             <label htmlFor="attribute-minimum" className={labelClass}>Minimal Pembelian</label>
-            <input id="attribute-minimum" type="number" min={1} max={999} step={1} className={inputClass} value={form.minPurchaseQty} onChange={e => set("minPurchaseQty", e.target.value)} />
-            <FieldError message={errors.minPurchaseQty} />
+            <input {...editor.field("minPurchaseQty")} id="attribute-minimum" type="number" min={1} max={999} step={1} className={inputClass} value={form.minPurchaseQty} onChange={e => set("minPurchaseQty", e.target.value)} />
+            {editor.error("minPurchaseQty")}
             <p className="text-xs text-slate-500 mt-1">Batas bawah 1–999, bukan kelipatan pesanan.</p>
           </div>
           <div>
             <label htmlFor="attribute-unit" className={labelClass}>Satuan Jual (opsional)</label>
-            <input id="attribute-unit" list="sale-unit-suggestions" maxLength={50} className={inputClass} value={form.unit} onChange={e => set("unit", e.target.value)} placeholder="Pcs, Liter, Batang, Set, Unit, Pack" />
+            <input {...editor.field("unit")} id="attribute-unit" list="sale-unit-suggestions" maxLength={50} className={inputClass} value={form.unit} onChange={e => set("unit", e.target.value)} placeholder="Pcs, Liter, Batang, Set, Unit, Pack" />
             <datalist id="sale-unit-suggestions">{["Pcs", "Liter", "Batang", "Set", "Unit", "Pack"].map(unit => <option key={unit} value={unit} />)}</datalist>
-            <FieldError message={errors.unit} />
+            {editor.error("unit")}
           </div>
         </div>
         <div className="grid sm:grid-cols-4 gap-5 mt-5">
           {([ ["length", "Panjang"], ["width", "Lebar"], ["height", "Tinggi"] ] as const).map(([field, label]) => (
             <div key={field}>
               <label htmlFor={`attribute-${field}`} className={labelClass}>{label} (opsional)</label>
-              <input id={`attribute-${field}`} inputMode="decimal" className={inputClass} value={form[field]} onChange={e => set(field, e.target.value)} placeholder="12,5" />
-              <FieldError message={errors[field]} />
+              <input {...editor.field(field)} id={`attribute-${field}`} inputMode="decimal" className={inputClass} value={form[field]} onChange={e => set(field, e.target.value)} placeholder="12,5" />
+              {editor.error(field)}
             </div>
           ))}
           <div>
             <label htmlFor="attribute-dimension-unit" className={labelClass}>Satuan Dimensi</label>
-            <select id="attribute-dimension-unit" className={inputClass} value={form.dimensionUnit} onChange={e => set("dimensionUnit", e.target.value)}>
+            <select {...editor.field("dimensionUnit")} id="attribute-dimension-unit" className={inputClass} value={form.dimensionUnit} onChange={e => set("dimensionUnit", e.target.value)}>
               <option value="">Pilih satuan</option>{["mm", "cm", "m"].map(unit => <option key={unit} value={unit}>{unit}</option>)}
             </select>
-            <FieldError message={errors.dimensionUnit} />
+            {editor.error("dimensionUnit")}
           </div>
         </div>
         <p className="text-xs text-slate-500 mt-2">Isi hanya ukuran yang diketahui. Maksimal 3 desimal; koma atau titik desimal diterima. Tidak ada konversi otomatis.</p>
         <div className="grid sm:grid-cols-2 gap-5 mt-5">
           <div>
             <label htmlFor="attribute-note" className={labelClass}>Catatan Dimensi (opsional)</label>
-            <textarea id="attribute-note" rows={3} maxLength={2000} className={inputClass} value={form.dimensionsNote} onChange={e => set("dimensionsNote", e.target.value)} placeholder="Diameter, ukuran nominal, atau bentuk tidak beraturan" />
-            <FieldError message={errors.dimensionsNote} />
+            <textarea {...editor.field("dimensionsNote")} id="attribute-note" rows={3} maxLength={2000} className={inputClass} value={form.dimensionsNote} onChange={e => set("dimensionsNote", e.target.value)} placeholder="Diameter, ukuran nominal, atau bentuk tidak beraturan" />
+            {editor.error("dimensionsNote")}
           </div>
           <div>
             <label htmlFor="attribute-weight" className={labelClass}>Berat (gram)</label>
-            <input id="attribute-weight" type="number" min={1} max={2147483647} step={1} className={inputClass} value={form.weightGrams ?? ""} onChange={e => set("weightGrams", e.target.value)} placeholder="500" />
-            <FieldError message={errors.weightGrams} />
+            <input {...editor.field("weightGrams", true)} id="attribute-weight" type="number" min={1} max={2147483647} step={1} className={inputClass} value={form.weightGrams ?? ""} onChange={e => set("weightGrams", e.target.value)} placeholder="500" />
+            {editor.error("weightGrams")}
             <p className="text-xs text-slate-500 mt-1">Berat per satuan jual dalam gram. Dimensi tidak digunakan untuk menghitung ongkir volumetrik.</p>
           </div>
         </div>
@@ -1655,13 +1865,14 @@ onChange={(e) => set("description", e.target.value)}
           <h2 className="text-base font-bold text-slate-900 dark:text-white mb-5">Stok & Harga Jual</h2>
           <div className="grid sm:grid-cols-3 gap-5">
             <div>
-              <label className={labelClass}>SKU</label>
-              <input className={inputClass} value={form.sku ?? ""} onChange={(e) => set("sku", e.target.value)} placeholder="TAL-PRB-001" />
-              <FieldError message={errors.sku} />
+              <label htmlFor={editor.id("sku")} className={labelClass}>SKU</label>
+              <input {...editor.field("sku", true)} className={inputClass} value={form.sku ?? ""} onChange={(e) => set("sku", e.target.value)} placeholder="TAL-PRB-001" />
+              {editor.error("sku")}
             </div>
             <div>
-              <label className={labelClass}>{isNonReady ? "Harga Estimasi (opsional)" : "Harga (Rp)"}</label>
+              <label htmlFor={editor.id("price")} className={labelClass}>{isNonReady ? "Harga Estimasi (opsional)" : "Harga (Rp)"}</label>
               <input
+                {...editor.field("price", !isNonReady)}
                 type="number"
                 min={0}
                 className={inputClass}
@@ -1669,11 +1880,12 @@ onChange={(e) => set("description", e.target.value)}
                 onChange={(e) => set("price", e.target.value)}
                 placeholder={isNonReady ? "0" : "150000"}
               />
-              <FieldError message={errors.price} />
+              {editor.error("price")}
             </div>
             <div>
-              <label className={labelClass}>Harga Coret (opsional)</label>
+              <label htmlFor={editor.id("compareAtPrice")} className={labelClass}>Harga Coret (opsional)</label>
               <input
+                {...editor.field("compareAtPrice")}
                 type="number"
                 min={0}
                 className={inputClass}
@@ -1684,8 +1896,9 @@ onChange={(e) => set("description", e.target.value)}
             </div>
 {!isNonReady && (
               <div>
-                <label className={labelClass}>Stok</label>
+                <label htmlFor={editor.id("stock")} className={labelClass}>Stok</label>
                 <input
+                  {...editor.field("stock", true)}
                   type="number"
                   min={0}
                   className={inputClass}
@@ -1693,12 +1906,13 @@ onChange={(e) => set("description", e.target.value)}
                   onChange={(e) => set("stock", e.target.value)}
                   placeholder="10"
                 />
-                <FieldError message={errors.stock} />
+                {editor.error("stock")}
               </div>
             )}
             <div>
-              <label className={labelClass}>Batas Stok Menipis</label>
+              <label htmlFor={editor.id("lowStockThreshold")} className={labelClass}>Batas Stok Menipis</label>
               <input
+                {...editor.field("lowStockThreshold")}
                 type="number"
                 min={0}
                 className={inputClass}
@@ -1746,6 +1960,7 @@ onChange={(e) => set("description", e.target.value)}
                 style={{ background: hexToRgba(form.brandColor, 1) }}
               />
               <input
+                aria-label={`Keunggulan ${i + 1}`}
                 className={inputClass}
                 value={f}
                 onChange={(e) => setFeature(i, e.target.value)}
@@ -1788,12 +2003,14 @@ onChange={(e) => set("description", e.target.value)}
                 onMove={(source, target) => reorderAction("specs", source, target)}
               />
               <input
+                aria-label={`Label spesifikasi ${i + 1}`}
                 className={inputClass}
                 value={s.label}
                 onChange={(e) => setSpec(i, "label", e.target.value)}
                 placeholder="Label (mis. Tipe Sensor)"
               />
               <input
+                aria-label={`Nilai spesifikasi ${i + 1}`}
                 className={inputClass}
                 value={s.value}
                 onChange={(e) => setSpec(i, "value", e.target.value)}
@@ -1860,6 +2077,7 @@ onChange={(e) => set("description", e.target.value)}
                       </td>
                       <td className="py-1.5 px-2">
                         <input
+                          aria-label={`Label varian ${i + 1}`}
                           className={inputClass}
                           value={v.label}
                           onChange={(e) => setVariant(i, "label", e.target.value)}
@@ -1868,6 +2086,7 @@ onChange={(e) => set("description", e.target.value)}
                       </td>
                       <td className="py-1.5 px-2">
                         <input
+                          aria-label={`SKU varian ${i + 1}`}
                           className={inputClass}
                           value={v.sku}
                           onChange={(e) => setVariant(i, "sku", e.target.value)}
@@ -1876,6 +2095,7 @@ onChange={(e) => set("description", e.target.value)}
                       </td>
                       <td className="py-1.5 px-2">
                         <input
+                          aria-label={`Harga override varian ${i + 1}`}
                           className={inputClass}
                           type="number"
                           min="0"
@@ -1886,6 +2106,7 @@ onChange={(e) => set("description", e.target.value)}
                       </td>
                       <td className="py-1.5 px-2">
                         <input
+                          aria-label={`Stok varian ${i + 1}`}
                           className={inputClass}
                           type="number"
                           min="0"
@@ -1895,6 +2116,7 @@ onChange={(e) => set("description", e.target.value)}
                       </td>
                       <td className="py-1.5 px-2">
                         <input
+                          aria-label={`Grup varian ${i + 1}`}
                           className={inputClass}
                           value={v.variant_group}
                           onChange={(e) => setVariant(i, "variant_group", e.target.value)}
@@ -1924,15 +2146,16 @@ onChange={(e) => set("description", e.target.value)}
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-5">SEO & Status</h2>
         <div className="grid sm:grid-cols-2 gap-5">
           <div>
-            <label className={labelClass}>Judul SEO</label>
-            <input className={inputClass} value={form.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} maxLength={70} />
+            <label htmlFor={editor.id("seoTitle")} className={labelClass}>Judul SEO</label>
+            <input {...editor.field("seoTitle")} className={inputClass} value={form.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} maxLength={70} />
             <p className={`mt-1 text-right text-[11px] ${form.seoTitle.length > 60 ? "text-red-500" : "text-slate-400"}`}>
               {form.seoTitle.length}/60
             </p>
           </div>
           <div>
-            <label className={labelClass}>Deskripsi SEO</label>
+            <label htmlFor={editor.id("seoDescription")} className={labelClass}>Deskripsi SEO</label>
             <textarea
+              {...editor.field("seoDescription")}
               className={`${inputClass} min-h-[72px] resize-y`}
               value={form.seoDescription}
               onChange={(e) => set("seoDescription", e.target.value)}
@@ -1971,21 +2194,22 @@ onChange={(e) => set("description", e.target.value)}
       <div className="flex items-center justify-end gap-3 pt-2 pb-10">
         <button
           type="button"
-          onClick={async () => { if (!onBeforeNavigate || await onBeforeNavigate()) router.push(isSparepart ? "/admin/sparepart" : "/admin/produk"); }}
-          className="px-5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          onClick={async () => { const leave = () => router.push(isSparepart ? "/admin/sparepart" : "/admin/produk"); if (onBeforeLeave) { if (await onBeforeLeave()) leave(); } else if (onBeforeNavigate) { if (await onBeforeNavigate()) editor.leave(leave); } else editor.leave(leave); }}
+          className={buttonClass("secondary")}
         >
           Batal
         </button>
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={saving || documentsUploading}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors disabled:opacity-60"
+          disabled={saving || allUploads || needsReview || recovery.submitBlocked || closing}
+          className={buttonClass()}
         >
 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           {isSparepart ? "Simpan Komponen" : "Simpan Produk"}
         </button>
       </div>
+      </fieldset>
     </div>
   );
 }
@@ -2003,14 +2227,18 @@ function HotspotModal({
   hotspot,
   onSave,
   onClose,
+  onDraftChange,
 }: {
   hotspot: HotspotItem;
   onSave: (title: string, description: string | null) => void;
   onClose: () => void;
+  onDraftChange?: (draft: Pick<HotspotItem, "title" | "description">) => void;
 }) {
   const [title, setTitle] = useState(hotspot.title);
   const [description, setDescription] = useState(hotspot.description ?? "");
   const [error, setError] = useState("");
+  const modalId = useId();
+  const draft = useRef({ title: hotspot.title, description: hotspot.description ?? "" });
 
   const handleSave = () => {
     if (!title.trim()) {
@@ -2021,9 +2249,7 @@ function HotspotModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-6">
+    <ProductModal label={hotspot.id ? "Edit Hotspot" : "Hotspot Baru"} onClose={onClose}>
         <div className="flex items-center gap-2 mb-4">
           <MapPin size={18} className="text-[#0EA5A0]" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -2033,28 +2259,30 @@ function HotspotModal({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor={`${modalId}-title`} className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
               Judul <span className="text-red-500">*</span>
             </label>
             <input
+              id={`${modalId}-title`} aria-required="true" aria-invalid={Boolean(error)} aria-describedby={error ? modalId + "-error" : undefined}
               autoFocus
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0]"
               value={title}
-              onChange={(e) => { setTitle(e.target.value); setError(""); }}
+              onChange={(e) => { setTitle(e.target.value); setError(""); draft.current = { ...draft.current, title: e.target.value }; onDraftChange?.(draft.current); }}
               placeholder="mis. Panel Utama"
               onKeyDown={(e) => { if (e.key === "Enter") handleSave(); }}
             />
-            {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+            {error && <p id={`${modalId}-error`} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">{error}</p>}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor={`${modalId}-description`} className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
               Deskripsi (opsional)
             </label>
             <textarea
+              id={`${modalId}-description`}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] resize-none"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => { setDescription(e.target.value); draft.current = { ...draft.current, description: e.target.value }; onDraftChange?.(draft.current); }}
               rows={3}
               placeholder="Penjelasan singkat tentang titik ini..."
             />
@@ -2078,8 +2306,7 @@ function HotspotModal({
             Simpan
           </button>
         </div>
-      </div>
-    </div>
+    </ProductModal>
   );
 }
 
@@ -2087,10 +2314,14 @@ function PhotoHotspotModal({
   hotspot,
   onSave,
   onClose,
+  onDraftChange,
+  recovery,
 }: {
   hotspot: PhotoHotspotItem;
   onSave: (data: { title: string; description: string | null; callout_image_url: string }) => void;
   onClose: () => void;
+  onDraftChange?: (draft: Pick<PhotoHotspotItem, "title" | "description" | "callout_image_url">) => void;
+  recovery?: DraftResourceBinding;
 }) {
   const [title, setTitle] = useState(hotspot.title);
   const [description, setDescription] = useState(hotspot.description ?? "");
@@ -2098,13 +2329,17 @@ function PhotoHotspotModal({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const calloutInputRef = useRef<HTMLInputElement>(null);
+  const modalId = useId();
+  const calloutUploadLock = useRef(false);
+  const draft = useRef({ title: hotspot.title, description: hotspot.description ?? "", callout_image_url: hotspot.callout_image_url });
 
   const handleCalloutUpload = async (file?: File) => {
-    if (!file) return;
+    if (!file || calloutUploadLock.current) return;
     if (file.size > 5 * 1024 * 1024) {
       setError("Ukuran foto callout maksimal 5MB.");
       return;
     }
+    calloutUploadLock.current = true;
     setUploading(true);
     setError("");
     try {
@@ -2112,16 +2347,21 @@ function PhotoHotspotModal({
         pathPrefix: "products/photo-hotspots",
         contentType: file.type || "image/jpeg",
         errorContext: "foto callout",
+        recovery,
       });
       setCalloutImageUrl(url);
+      draft.current = { ...draft.current, callout_image_url: url }; onDraftChange?.(draft.current);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Gagal mengunggah foto callout.");
     } finally {
+      calloutUploadLock.current = false;
       setUploading(false);
     }
   };
 
   const handleSave = () => {
+    if (uploading || calloutUploadLock.current) return;
+    if (recovery?.snapshot && recovery.snapshot.stage !== "uploaded") { setError("Unggahan draf belum terkonfirmasi. Lanjutkan file lokal atau tinjau status unggahan sebelum menyimpan marker."); return; }
     if (!calloutImageUrl.trim()) {
       setError("Foto callout fitur wajib diunggah.");
       return;
@@ -2138,9 +2378,7 @@ function PhotoHotspotModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-6 my-8">
+    <ProductModal label={hotspot.id ? "Edit Marker Foto" : "Marker Foto Baru"} busy={uploading} onClose={onClose}>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-slate-900 border-2 border-white flex items-center justify-center shadow">
@@ -2158,6 +2396,7 @@ function PhotoHotspotModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={uploading} aria-label="Tutup editor marker foto"
             className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
           >
             <X size={18} />
@@ -2167,10 +2406,11 @@ function PhotoHotspotModal({
         <div className="space-y-4">
           {/* Upload Foto Callout (Wajib) */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor={`${modalId}-file`} className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
               Foto Callout Detail Fitur <span className="text-red-500">* (Wajib)</span>
             </label>
             <input
+              id={`${modalId}-file`} aria-label="Foto callout detail fitur"
               ref={calloutInputRef}
               type="file"
               accept="image/*"
@@ -2180,11 +2420,11 @@ function PhotoHotspotModal({
                 e.target.value = "";
               }}
             />
-            {calloutImageUrl ? (
+            {calloutImageUrl || recovery?.snapshot?.previewUrl ? (
               <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden group">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={calloutImageUrl}
+                  src={recovery?.snapshot?.previewUrl ?? calloutImageUrl}
                   alt="Callout Preview"
                   className="w-full h-44 object-cover"
                 />
@@ -2199,7 +2439,8 @@ function PhotoHotspotModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCalloutImageUrl("")}
+                      onClick={() => { setCalloutImageUrl(""); draft.current = { ...draft.current, callout_image_url: "" }; onDraftChange?.(draft.current); recovery?.update(null); }}
+                      aria-label="Lepaskan foto callout pada draft" disabled={uploading}
                     className="p-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors"
                   >
                     <Trash2 size={15} />
@@ -2226,35 +2467,41 @@ function PhotoHotspotModal({
             )}
           </div>
 
+          {recovery?.snapshot && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="[overflow-wrap:anywhere]">File draf: {recovery.snapshot.name}</span>
+            <DraftFileDiscardButton key={recovery.snapshot.operationId} recovery={recovery} disabled={uploading} />
+            {recovery.snapshot.stage === "selected" && <button type="button" disabled={uploading} className={buttonClass("secondary", "sm")} onClick={() => void handleCalloutUpload(recovery.snapshot!.file instanceof File ? recovery.snapshot!.file : new File([recovery.snapshot!.file], recovery.snapshot!.name, { type: recovery.snapshot!.file.type }))}>Lanjutkan File Draf</button>}
+          </div>}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor={`${modalId}-title`} className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
               Judul Fitur <span className="text-red-500">*</span>
             </label>
             <input
+              id={`${modalId}-title`} aria-required="true" aria-invalid={Boolean(error)} aria-describedby={error ? modalId + "-error" : undefined}
               autoFocus
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0]"
               value={title}
-              onChange={(e) => { setTitle(e.target.value); setError(""); }}
+              onChange={(e) => { setTitle(e.target.value); setError(""); draft.current = { ...draft.current, title: e.target.value }; onDraftChange?.(draft.current); }}
               placeholder="mis. Tuas Pengunci Rem / Sensor Presisi"
               onKeyDown={(e) => { if (e.key === "Enter") handleSave(); }}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor={`${modalId}-description`} className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
               Deskripsi Fitur (opsional)
             </label>
             <textarea
+              id={`${modalId}-description`}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] resize-none"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => { setDescription(e.target.value); draft.current = { ...draft.current, description: e.target.value }; onDraftChange?.(draft.current); }}
               rows={3}
               placeholder="Jelaskan keunggulan fitur atau fungsi komponen yang ditandai ini..."
             />
           </div>
 
           {/* Mini Live Preview */}
-          {calloutImageUrl && (
+          {(calloutImageUrl || recovery?.snapshot?.previewUrl) && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
                 Preview Kartu Callout Pengunjung:
@@ -2262,7 +2509,7 @@ function PhotoHotspotModal({
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={calloutImageUrl}
+                  src={recovery?.snapshot?.previewUrl ?? calloutImageUrl}
                   alt={title || "Preview"}
                   className="w-full h-32 object-cover"
                 />
@@ -2278,13 +2525,14 @@ function PhotoHotspotModal({
             </div>
           )}
 
-          {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+          {error && <p id={`${modalId}-error`} role="alert" className="text-xs text-red-700 dark:text-red-300 font-medium">{error}</p>}
         </div>
 
         <div className="flex gap-3 mt-6">
           <button
             type="button"
             onClick={onClose}
+            disabled={uploading}
             className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             Batal
@@ -2299,7 +2547,6 @@ function PhotoHotspotModal({
             Simpan Marker
           </button>
         </div>
-      </div>
-    </div>
+    </ProductModal>
   );
 }

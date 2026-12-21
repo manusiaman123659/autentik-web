@@ -129,7 +129,7 @@ assert.equal(unknown.markUnknown("claim-a"), "marked_unknown");
 assert.equal(unknown.compensate("claim-a"), "ineligible", "E: unknown cannot auto-compensate");
 assert.equal(unknown.claim("claim-b"), "needs_review", "F/R: unknown cannot acquire another claim");
 
-const migration = source("supabase/migrations/0059_midtrans_initialization_recovery.sql");
+const migration = source("supabase/migrations_legacy/0059_midtrans_initialization_recovery.sql");
 assert.match(migration, /ADD COLUMN midtrans_init_state text NOT NULL DEFAULT 'idle'/);
 assert.match(migration, /ELSE 'unknown'[\s\S]*ELSE 'legacy_unverified'/, "Legacy missing refs must be unknown");
 assert.equal((migration.match(/FOR UPDATE;/g) ?? []).length, 4, "Every transition RPC must row-lock the order");
@@ -182,7 +182,7 @@ assert.match(
   "P: webhook before finalize must remain retryable",
 );
 
-const failureRpc = source("supabase/migrations/0055_midtrans_failure_stock_release.sql");
+const failureRpc = source("supabase/migrations_legacy/0055_midtrans_failure_stock_release.sql");
 assert.match(failureRpc, /WHEN v_order\.status = 'pending' THEN 'processing'[\s\S]*?ELSE v_order\.status/);
 assert.match(failureRpc, /IF v_order\.status = 'cancelled'/, "Q: cancelled late-payment policy must remain intact");
 assert.match(failureRpc, /UPDATE public\.product_variants[\s\S]*?stock = stock \+ v_item\.quantity/);

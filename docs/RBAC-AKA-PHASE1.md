@@ -2,7 +2,7 @@
 
 ## Status
 
-`supabase/migrations/0061_rbac_roles.sql` hanya disiapkan. Tidak ada migrasi yang diterapkan, akun yang dibuat, atau bootstrap yang dijalankan.
+`supabase/migrations_legacy/0061_rbac_roles.sql` hanya disiapkan. Tidak ada migrasi yang diterapkan, akun yang dibuat, atau bootstrap yang dijalankan.
 
 Role aplikasi: `super_admin`, `admin`, `staff`, `editor`, `customer`. Tidak ada organisasi/team atau role khusus MIKA.
 

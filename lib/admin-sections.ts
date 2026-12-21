@@ -36,6 +36,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { key: "produk", href: "/admin/produk", label: "Produk Utama (B2B)", description: "Produk bertipe b2b_system yang tampil di /products" },
       { key: "compro", href: "/admin/compro", label: "Company Profile", description: "Kelola presentasi company profile (file PDF & judul)" },
+      { key: "kontak", href: "/admin/kontak", label: "Kontak & Informasi Perusahaan", description: "Kelola kontak perusahaan, WhatsApp, media sosial, dan konten halaman Kontak" },
       { key: "merek", href: "/admin/merek", label: "Merek & Kategori", description: "Kelola merek dan kategori produk" },
       { key: "karir", href: "/admin/karir", label: "Karir", description: "Kelola lowongan pekerjaan dan posisi terbuka" },
       { key: "relasi", href: "/admin/relasi", label: "Tim, Mitra & Grup", description: "Kelola tim internal, mitra, dan grup perusahaan" },
@@ -87,6 +88,7 @@ export const BUILT_SECTION_KEYS: string[] = [
   "stok",
   "produk",
   "compro",
+  "kontak",
   "merek",
   "karir",
   "relasi",

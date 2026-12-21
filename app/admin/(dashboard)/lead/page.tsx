@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { MessageCircle } from "lucide-react";
-import { listLeads } from "@/lib/admin-data";
-import { PageHeader, EmptyState } from "@/components/admin/ui";
-import LeadListClient from "@/components/admin/LeadListClient";
+import type { AdminSearchParams } from "@/lib/admin-list";
+import { PageHeader } from "@/components/admin/ui";
+import AdminListSection from "@/components/admin/AdminListSection";
 
 export const metadata: Metadata = {
   title: "Lead WhatsApp | Autentik CMS",
 };
 
-export default async function AdminLeadPage() {
-  const leads = await listLeads();
+export default async function AdminLeadPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
     <div className="max-w-6xl">
@@ -18,11 +16,7 @@ export default async function AdminLeadPage() {
         description="Tracking klik tombol WhatsApp dari halaman produk"
       />
 
-      {leads.length === 0 ? (
-        <EmptyState icon={<MessageCircle size={26} />} title="Belum ada lead WhatsApp" />
-      ) : (
-        <LeadListClient leads={leads} />
-      )}
+      <AdminListSection kind="leads" searchParams={searchParams} />
     </div>
   );
 }

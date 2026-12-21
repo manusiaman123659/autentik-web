@@ -8,7 +8,7 @@ function source(path: string) {
 
 console.log("Running PAY-003 source-shape assertions...\n");
 
-const migration = source("supabase/migrations/0060_checkout_idempotency.sql");
+const migration = source("supabase/migrations_legacy/0060_checkout_idempotency.sql");
 assert.match(migration, /ADD COLUMN checkout_idempotency_key uuid/);
 assert.match(migration, /ADD COLUMN checkout_request_fingerprint text/);
 assert.match(migration, /orders_checkout_idempotency_pair_check/);

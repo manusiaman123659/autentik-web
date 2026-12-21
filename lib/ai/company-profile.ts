@@ -1,5 +1,5 @@
-// Server-only: data profil perusahaan (COMPRO AKA 2026) untuk konteks chatbot AI /api/chat.
-// Sumber: "COMPRO AKA 2026 (1).pdf" milik PT Autentik Karya Analitika.
+// Server-only: data profil perusahaan untuk konteks chatbot AI /api/chat.
+// Sumber: Profil Perusahaan PT Autentik Karya Analitika.
 // Jangan pernah diimpor ke komponen client.
 
 export const profileIdentity = {
@@ -75,9 +75,9 @@ export const profileBrands = [
     name: "TALPHA",
     segment: "Smart Air Quality Monitoring System",
     description:
-      "Alat ukur suhu, kelembapan, maupun suhu & kelembapan dengan sistem IoT yang bekerja real-time dan online monitoring yang bisa diakses kapanpun dan dimanapun. Fitur utama: Realtime Online Monitoring, Easy Reporting, Adjustable, Longlasting.",
+      "Alat ukur suhu dan kelembapan dengan sistem IoT yang bekerja real-time dan online monitoring yang dapat diakses kapan pun dan di mana pun. Fitur utama: Real-Time Online Monitoring, Easy Reporting, Adjustable, Long-Lasting.",
     series: [
-      "THM-01 (suhu & kelembaban ruangan)",
+      "THM-01 (suhu & kelembapan ruangan)",
       "TC-01 (refrigerator, coolbox, inkubator)",
       "TC-02 (climatic chamber, desikator, safety cabinet, mapping temperature)",
       "TC-03-010 (freezer, kabel 1m)",
@@ -95,7 +95,7 @@ export const profileBrands = [
     name: "CYLAB",
     segment: "Water Purification System (WPS)",
     description:
-      "WPS berbasis Internet of Things sesuai ASTM Standards for Laboratory Reagent Water (ASTM D1193-91), mampu mengolah air baku menjadi standar ASTM D1193-91 Tipe I & Tipe II. Menggunakan teknologi RO & EDI untuk pure & ultra pure water yang konsisten, LCD touch screen, IoT monitoring jarak jauh, TKDN 40%, garansi service 1 tahun, maintenance terjadwal.",
+      "WPS berbasis Internet of Things sesuai standar ASTM D1193-91 untuk air reagen laboratorium, mampu mengolah air baku menjadi standar ASTM D1193-91 Tipe I & Tipe II. Menggunakan teknologi RO & EDI untuk air murni dan ultramurni yang konsisten, layar sentuh LCD, pemantauan IoT jarak jauh, TKDN 40%, garansi servis 1 tahun, dan pemeliharaan terjadwal.",
     series: [
       "WPS-SS1500, WPS-SS0020, WPS-SS1520",
       "ROW 500 GPD, ROW 1000 GPD, ROW 2400 GPD, ROW 4800 GPD, ROW 6000 GPD",
@@ -107,28 +107,28 @@ export const profileBrands = [
     name: "AUTENTIK",
     segment: "Auto Dry Desiccator Cabinet (ADC)",
     description:
-      "Wadah penyimpanan sampel terukur yang dilengkapi pengukuran suhu dan kelembaban dengan sistem IoT real-time dan online monitoring. Aplikasi: ruang penyimpanan baku standar farmasi, CRM, dan chemical standar lainnya. Fitur: realtime online monitoring, easy reporting, adjustable, longlasting.",
+      "Wadah penyimpanan sampel terukur yang dilengkapi pengukuran suhu dan kelembapan dengan sistem IoT real-time dan pemantauan daring. Aplikasi: ruang penyimpanan baku standar farmasi, CRM, dan bahan kimia standar lainnya.",
     series: ["ADC-80", "ADC-125", "ADC-850"],
   },
   {
     name: "EPAL",
-    segment: "Instalasi Pengolahan Air Limbah (WWT)",
+    segment: "Instalasi Pengolahan Air Limbah (IPAL / WWT)",
     description:
-      "The first full auto WWT system — instalasi pengolahan air limbah industri dan domestik berbasis IoT dengan mode full automatis, semi automatis, dan manual.",
+      "Instalasi pengolahan air limbah industri dan domestik berbasis IoT dengan mode otomatis penuh, semiotomatis, dan manual.",
     series: [],
   },
   {
     name: "MyTekna",
     segment: "Platform IoT Monitoring",
     description:
-      "Platform monitoring IoT (www.mytekna.io) meliputi monitoring dashboard, RTDB, graphic, processing server (data processing, calibration, data automation, report generation, device control), notifikasi email & telegram, dan data formulation.",
+      "Platform pemantauan IoT (www.mytekna.io) meliputi dashboard pemantauan, RTDB, grafik, server pemrosesan data, pelaporan otomatis, kontrol perangkat, serta notifikasi email dan Telegram.",
     series: [],
   },
   {
     name: "AQMS",
     segment: "Ambient Air Quality Monitoring System",
     description:
-      "Alat ukur kualitas udara ambient yang bekerja aktiv continuous, memantau parameter SO2, NO2, O3, CO, NMHC, NH3, H2S, PM2.5, dan PM10. Relevan dengan PP No. 22/2021 tentang Penyelenggaraan Perlindungan dan Pengelolaan Lingkungan Hidup.",
+      "Alat ukur kualitas udara ambien yang bekerja aktif secara kontinu, memantau parameter SO2, NO2, O3, CO, NMHC, NH3, H2S, PM2.5, dan PM10 sesuai PP No. 22/2021 tentang Penyelenggaraan Perlindungan dan Pengelolaan Lingkungan Hidup.",
     series: [],
   },
   {
@@ -138,10 +138,10 @@ export const profileBrands = [
     series: [],
   },
   {
-    name: "Furniture Laboratorium",
-    segment: "Furniture lab berbasis IoT",
+    name: "Furnitur Laboratorium",
+    segment: "Furnitur laboratorium berbasis IoT (ULLUN)",
     description:
-      "Furniture laboratorium dengan sistem IoT (satu-satunya), TKDN tinggi 40%, produk dalam negeri, garansi 1 tahun, dan custom. Jenis: scrubber, biosafety cabinet, laminar airflow, lemari asam (fumehood), corrosive cabinet, island bench, flammable cabinet, chemical storage cabinet, meja timbang, emergency eye wash & safety shower.",
+      "Furnitur laboratorium dengan sistem IoT, TKDN tinggi 40%, produk dalam negeri, garansi 1 tahun, dan dapat dikustomisasi. Jenis: scrubber, biosafety cabinet, laminar airflow, lemari asam (fume hood), corrosive cabinet, island bench, flammable cabinet, chemical storage cabinet, meja timbang, emergency eye wash & safety shower.",
     series: [],
   },
 ];
@@ -149,8 +149,9 @@ export const profileBrands = [
 export const profileMilestones = [
   "Sejak tahun 2018 memproduksi dan memasarkan IoT Quality Monitoring Devices, mendukung kemandirian industri dalam negeri",
   "Produk berbasis kebutuhan industri dan teknologi IoT",
-  "Produksi dalam negeri dengan nilai TKDN 40% (produk CYLAB & furniture laboratorium)",
-  "Garansi service 1 tahun untuk CYLAB & furniture laboratorium",
+  "Produksi dalam negeri dengan nilai TKDN 40% (produk CYLAB & furnitur laboratorium)",
+  "Garansi servis 1 tahun untuk CYLAB & furnitur laboratorium",
+  "Tersertifikasi Sistem Manajemen Mutu ISO 9001:2015",
 ];
 
 export const profileCollaborations = [
@@ -166,25 +167,6 @@ export const profileCollaborations = [
   {
     type: "Community",
     details: "ASLABKES, HISFARIN, ASPADIN",
-  },
-];
-
-export const profileGroups = [
-  {
-    name: "PT Mitra Karya Analitika",
-    role: "Marketing dan distribusi industrial dan healthcare market segment",
-  },
-  {
-    name: "CV Agra Prima Indonesia",
-    role: "Marketing dan distribusi academic dan agriculture market segment",
-  },
-  {
-    name: "PT Sapujagat Nirmana Tekna",
-    role: "Manufaktur custom product device dan IoT (Industry 4.0) di bidang pangan, kesehatan, dan lingkungan",
-  },
-  {
-    name: "PT Berkah Fiber Kreasindo",
-    role: "Manufaktur casing dan packaging plastic moulding product",
   },
 ];
 
@@ -210,13 +192,9 @@ export function buildCompanyProfileContext(): string {
     .map((c) => `- ${c.type}: ${c.details}`)
     .join("\n");
 
-  const groupLines = profileGroups
-    .map((g) => `- ${g.name}: ${g.role}`)
-    .join("\n");
-
   return [
-    "PROFIL PERUSAHAAN (COMPRO AKA 2026):",
-    `Nama: ${profileIdentity.name}. Tagline: "${profileIdentity.tagline}". Website: ${profileIdentity.website}. Email: ${profileIdentity.email}. Alamat: ${profileIdentity.address}.`,
+    "PROFIL PERUSAHAAN:",
+    `Nama: ${profileIdentity.name}. Tagline: "${profileIdentity.tagline}". Situs web: ${profileIdentity.website}. Email: ${profileIdentity.email}. Alamat: ${profileIdentity.address}.`,
     "",
     `VISI: ${profileVision.id}.`,
     "MISI:",
@@ -228,7 +206,7 @@ export function buildCompanyProfileContext(): string {
     "PASAR/SEGMEN:",
     profileMarkets.map((m) => `- ${m}`).join("\n"),
     "",
-    "PRODUK & BRAND:",
+    "PRODUK & MEREK:",
     brandLines,
     "",
     "MILESTONE & GARANSI:",
@@ -236,8 +214,5 @@ export function buildCompanyProfileContext(): string {
     "",
     "KOLABORASI:",
     collabLines,
-    "",
-    "GRUP PERUSAHAAN:",
-    groupLines,
   ].join("\n");
 }

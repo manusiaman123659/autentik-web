@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "task": "AKA-RELEASE-1-0071-OPERATOR-INTEGRATION",
+  "status": "MANUAL_SIGNED_RUNTIME_REQUIRED_PRODUCTION_NO_GO",
+  "repository": "Magang-Tekan/Autentik-Company-Profile-V2",
+  "candidateBase": "28413fa257401a16f177585120dd6582de26c538",
+  "provenance": {
+    "reviewedReleaseSourceSha": "4ac958b70dcd2e4865f154c99c0bd5d35eab017d",
+    "reviewedContactCommit": "c260548d54e6ff5f7aa781932a0be090a92c3214",
+    "historicalBranch": "feature/aka-contact-cms-v2",
+    "historicalSourceBaseline": "9fa9f61b4ccbb996cf8ef3820501c6f1e9bd8ed1",
+    "historicalSecurityApplicationBaseline": "0518f8073e2703042b3e30f7fb107b54b9231728",
+    "testingEvidence": "Operator confirms prior successful TESTING cutover; not a PRODUCTION receipt or authorization",
+    "supersededReferences": "Historical audit provenance only; not required executable artifacts and not included in the candidate"
+  },
+  "hashEncoding": "UTF-8 without BOM, LF artifacts. Only historicalPrerequisites use explicit rawGitSha256 verification followed by CRLF_TO_LF materialization and sha256 verification; all other artifacts require exact raw bytes",
+  "productionAuthorization": {
+    "status": "EXTERNAL_AUTHORIZATION_REQUIRED",
+    "receiptIssuedByThisPackage": false,
+    "bindingLocation": "Independent signed canonical authorization outside Git; source SHA cannot be embedded in its own manifest commit",
+    "requiredBindings": ["sourceSha", "manifestSha256", "deploymentScriptSha256", "ciPolicySha256"],
+    "imageActions": ["operator", "bridge-finalize", "contact-b", "deploy", "deploy-retry"],
+    "requiredImageBindings": ["imageId", "operatorInputSha256"],
+    "finalIdentity": "Actual committed SHA and approved OCI image must be supplied when available; no placeholder authorizes execution"
+  },
+  "versionsAreProposedNotEnvironmentReservations": false,
+  "sourceApproval": "External Ed25519 signature over exact committed source SHA; branch and workflow_dispatch are not authorization",
+  "deploymentOperationalRef": "refs/heads/main (VPS consistency check only, never approval)",
+  "bundleRoot": "<external-private-journal>/work-<signed-authorization-id>/bundle",
+  "githubActionsProductionExecution": false,
+  "releaseAuthority": {
+    "kind": "Independently installed ACL-protected runtime outside repository",
+    "authorization": "Canonical JSON + detached Ed25519 signature from a registered principal different from the operator",
+    "runtimeFiles": ["scripts/manual-release-bootstrap.cjs", "scripts/manual-contact-release.cjs", "scripts/contact-release-guard.cjs"],
+    "trustPolicy": "Fixed adjacent external trust.json, pinned runtime/tool/public-key hashes, no keys or credentials in repository",
+    "automationRetirementRequired": true,
+    "retirement": "Named production workflows disabled individually, exact audited workflow inventory, all active runs drained, privileged CI secret/variable access withdrawn and credentials/OIDC/runner/hook access revoked with independent signed policy-bound evidence; repository Actions may remain enabled",
+    "repositoryWideShutdown": "Never performed automatically; any unclassified or uncloseable path stays BLOCKED"
+  },
+  "activeRepositoryPolicy": "Only historical baseline/bootstrap remain active; materialize exact cumulative per-mode history plus one pending migration outside the checkout",
+  "catalogSha256": "917c9e841be4b7a5ce5e48308f930e4dc4bd6634bc1c2e4f01f7b6b76eb810a5",
+  "bridge0071": {
+    "reviewedReleaseSourceSha": "4ac958b70dcd2e4865f154c99c0bd5d35eab017d",
+    "schema": "contact_0071_archive",
+    "ledgerMutation": false,
+    "approval": "Separate independently signed bridge-prepare and bridge-finalize actions; SQL SET is an execution interlock only",
+    "receiptAuthority": "Each private phase receipt embeds exact canonical authorization bytes and detached Ed25519 signature. Consumers reverify the pinned independent signer and full prepare->cutover->finalize proof chain, not just a signerId/hash claim",
+    "prepare": {"path":"docs/sql/release/0071/bridge-prepare.sql","sha256":"51847b652ec92e3c63c2ff27a375490be1f3a567d673986b2ad0ab8a5d647c1f"},
+    "finalize": {"path":"docs/sql/release/0071/bridge-finalize.sql","sha256":"f42e51d04d57307251f554fbd556e7d7a5edaa5064a30bb304e0e2367a2e2aa9"},
+    "preflight": {"path":"docs/sql/release/0071/preflight-readonly.sql","sha256":"80ecc874c2e544c7e94ff5ba47ee10b984ababff1778920c224efffd82428250"},
+    "preparedCatalogSha256": "f6c0d5d6dc1b33ad9fb22266d183b7aada359842bf3da33b7979c97cdda228fc",
+    "additiveCatalogSha256": "551baca46ff40eca3f3735d7e8e3bb27cc9bc7071f421526b2de85f2be98e420",
+    "cutoverCatalogSha256": "884912808f3308b661e30ea63dd7edaaf9bb4d2c2573e7f29381daffb882450b",
+    "recovery": "New signed nonce plus exact resumeCheckpointSha256/resumeRowsSha256; validate observed state before adopting a committed checkpoint, never repeat mutation blindly"
+  },
+  "preservedReviewedSql": [
+    {"path":"docs/sql/staged-migrations/20261029013309_revoke_application_truncate.sql","sha256":"dfc29a33c03c6f3124f99c73ac24ad8789ffe59e6087c1a8407ebaa99d933194"},
+    {"path":"docs/sql/staged-migrations/company_contact_privacy_safe_additive.sql","sha256":"94c4d426bc0ddf145d44ab79a8cb0d063355515b6c78abe774d892df90d62b15"},
+    {"path":"docs/sql/company_contact_privacy_operator_cutover.sql","sha256":"19f488d51b40f23aa47bd24a4aa09a5af5b4a4a09020587de35fce0f97e00f15"},
+    {"path":"docs/sql/staged-migrations/company_contact_privacy_enforce.sql","sha256":"90d7e8c248922f5d4ed99ca3a14c36f9fd5d39b42ede1a0d736ef2837dad6ed6"},
+    {"path":"docs/sql/staged-migrations/20261029090100_company_contact_privacy_receipt.sql","sha256":"7514074a5f79e8e116bedc57d20161978a3716540f736160e92eaf2d54f19f8e"},
+    {"path":"docs/sql/release/contact_privacy_catalog.sql","sha256":"b52612210993a0140af95016d3f16ebe8785cbac92892d479afdc28dc72c890d"}
+  ],
+  "catalogQuery": {
+    "path": "docs/sql/release/contact_privacy_catalog.sql",
+    "sha256": "b52612210993a0140af95016d3f16ebe8785cbac92892d479afdc28dc72c890d"
+  },
+  "knownProductionLedger": {
+    "provenance": "Operator confirms manual0071 applied: legacy functions/policies/CHECK NOT VALID, no final master/private snapshot. Baseline audit fields below are historical. Revalidate exact guards at authorized execution",
+    "versions": ["20261027151100", "20261027152000"],
+    "catalogSha256AtOperatorAudit": "0dfcf041d62dd566af8fcdc62a19780b991625e99f2bb030fda407bdf7c79a95",
+    "contactV2FootprintAtOperatorAudit": false,
+    "manual0071AppliedOperatorConfirmed": true,
+    "applicationAndPostgresDefaultTruncateExposureAtOperatorAudit": true
+  },
+  "historicalPrerequisites": [
+    {
+      "version": "20261027151100",
+      "path": "supabase/migrations/20261027151100_production_baseline.sql",
+      "rawGitSha256": "4c2d52e433800e53a518f97c5b01f186e40c324899506c1b807405ed389709c5",
+      "materialization": "CRLF_TO_LF",
+      "sha256": "f5f23113de9fda9c58c273ca39cbe89c7959a3da6bde52a349388b1d0d5256dd",
+      "executeOnExistingProduction": false
+    },
+    {
+      "version": "20261027152000",
+      "path": "supabase/migrations/20261027152000_production_bootstrap_forward.sql",
+      "rawGitSha256": "f2e51cb7cbf6057027cb14b6c9b1881fcd66390182ea200052f43cbcdc8e6542",
+      "materialization": "CRLF_TO_LF",
+      "sha256": "f2e51cb7cbf6057027cb14b6c9b1881fcd66390182ea200052f43cbcdc8e6542",
+      "executeOnExistingProduction": false
+    }
+  ],
+  "superseded": [
+    {
+      "version": "20261028110000",
+      "path": "docs/sql/superseded/contact-v2/20261028110000_company_contact_v2_additive.sql",
+      "sha256": "478a6f32c2cedd4a0e77cef2db09ae00acc6684d85462aafe2bd098e5508d038",
+      "introducedBy": "395da455b66312c7165a2f68428b88909855000b",
+      "proposedArchivePath": "docs/sql/superseded/contact-v2/20261028110000_company_contact_v2_additive.sql",
+      "moveApproved": true,
+      "otherEnvironmentAppliedStatus": "NO_APPLIED_EVIDENCE_AVAILABLE_NOT_A_GLOBAL_NONDEPLOYMENT_ASSERTION"
+    },
+    {
+      "path": "docs/sql/company_contact_v2_backfill.sql",
+      "sha256": "e55026d120d92c26de5f5a1984574cc570e24cc443b30bc6990d67053c3977d0"
+    },
+    {
+      "path": "docs/sql/staged-migrations/20261028110100_company_contact_v2_enforce.sql",
+      "sha256": "5c66ef8f918f71e54b5895d27c74aae28820dfdb931b6e17f49acac1041518df"
+    }
+  ],
+  "releases": {
+    "security": {
+      "dependsOn": [],
+      "expectedLedgerBefore": ["20261027151100", "20261027152000"],
+      "exactPendingVersions": ["20261029013309"],
+      "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309"],
+      "deployApplication": false,
+      "contactDataChanges": false,
+      "postconditions": ["Exact ledger after", "Zero effective application TRUNCATE across exact 32-table manifest and postgres defaults"],
+      "stopConditions": ["Missing/expired independent authorization or backup", "CI not retired", "Unexpected source/ledger/pending/hash", "Owner/default/grant drift"],
+      "migrations": [
+        {
+          "version": "20261029013309",
+          "source": "docs/sql/staged-migrations/20261029013309_revoke_application_truncate.sql",
+          "releasePath": "supabase/migrations/20261029013309_revoke_application_truncate.sql",
+          "sha256": "dfc29a33c03c6f3124f99c73ac24ad8789ffe59e6087c1a8407ebaa99d933194",
+          "transaction": "Existing BEGIN/COMMIT; only TRUNCATE ACL/default changes; ledger written by migration tooling"
+        }
+      ]
+    },
+    "contact-a": {
+      "dependsOn": ["security", "bridge-prepare"],
+      "expectedLedgerBefore": ["20261027151100", "20261027152000", "20261029013309"],
+      "exactPendingVersions": ["20261029090000"],
+      "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309", "20261029090000"],
+      "deployApplication": false,
+      "contactDataChanges": false,
+      "postconditions": ["Exact ledger after", "Contact row hashes unchanged", "No Contact public SELECT", "Private infrastructure exists"],
+      "stopConditions": ["Superseded version/footprint", "Unexpected ledger/pending/hash", "Legacy/RBAC policy drift"],
+      "migrations": [
+        {
+          "version": "20261029090000",
+          "source": "docs/sql/staged-migrations/company_contact_privacy_safe_additive.sql",
+          "releasePath": "supabase/migrations/20261029090000_company_contact_privacy_safe_additive.sql",
+          "sha256": "94c4d426bc0ddf145d44ab79a8cb0d063355515b6c78abe774d892df90d62b15",
+          "transaction": "Existing BEGIN/COMMIT; baseline-only functions/policies/private schema, no contact row writes or public Contact SELECT; ledger written by migration tooling"
+        }
+      ]
+    },
+    "contact-b": {
+      "dependsOn": ["contact-a", "operator-checkpoint", "bridge-finalize"],
+      "expectedLedgerBefore": ["20261027151100", "20261027152000", "20261029013309", "20261029090000"],
+      "exactPendingVersions": ["20261104133255"],
+      "expectedLedgerAfter": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261104133255"],
+      "deployApplication": false,
+      "contactDataChanges": false,
+      "migrations": [{
+        "version": "20261104133255",
+        "source": "docs/sql/staged-migrations/20261104133255_contact_0071_compatibility_receipt.sql",
+        "releasePath": "supabase/migrations/20261104133255_contact_0071_compatibility_receipt.sql",
+        "sha256": "f5b65efc5b1f512ab434f0fb3a87d408f277b141963b1663ef3bbd3b358dff88",
+        "transaction": "Receipt-only validation; no explicit COMMIT, no DDL/contact writes; CLI records version after successful validation"
+      }],
+      "postconditions": ["NEW receipt version recorded; old20261029090100 never recorded", "Contact and archive hashes unchanged", "Catalog917c9e84 matches", "No deployment; separate signed deploy action required"],
+      "stopConditions": ["Missing/mismatched protected operator receipt", "Snapshot/catalog/RLS/grant drift", "Wrong image/release SHA"],
+      "enforceAlreadyInstalledBy": "operator-checkpoint",
+      "releaseCommitBinding": "Independently signed source SHA, Git object bytes, manifest SHA and pinned external runtime",
+      "imageBinding": "Independently signed imageId and operator journal digest; exact OCI revision and running container image checked on VPS",
+      "approval": "BLOCKED_UNTIL_EXTERNAL_AUTHORIZATION_CI_RETIREMENT_BACKUP_AND_OPERATOR_RECEIPT"
+    }
+  },
+  "operatorCheckpoint": {
+    "id": "operator-checkpoint",
+    "dependsOn": ["contact-a"],
+    "automatic": false,
+    "requiredBeforeContactB": true,
+    "transaction": "One existing psql BEGIN/COMMIT covers lock, full snapshot, sanitation, master/projection, audit, enforce include and final assertion",
+      "ledgerMutation": "Operator/bridge NONE; compatibility CONTACT B validates finalized checkpoint then CLI records NEW20261104133255",
+    "ledgerModelApproved": true,
+    "separateEnforceMigrationAllowed": false,
+    "entrypoint": {
+      "path": "docs/sql/company_contact_privacy_operator_cutover.sql",
+      "sha256": "19f488d51b40f23aa47bd24a4aa09a5af5b4a4a09020587de35fce0f97e00f15"
+    },
+    "include": {
+      "path": "docs/sql/staged-migrations/company_contact_privacy_enforce.sql",
+      "relativeToEntrypoint": "staged-migrations/company_contact_privacy_enforce.sql",
+      "sha256": "90d7e8c248922f5d4ed99ca3a14c36f9fd5d39b42ede1a0d736ef2837dad6ed6"
+    },
+    "privateInput": "approved_cutover; ACL-protected external operator file whose raw hash is independently signed; JSON transferred only through psql stdin, never payload argv/environment/logs or temporary transport files. Original approved file remains protected operator evidence",
+    "requiredReceipt": ["authorizationSha256", "authorizationId", "authorizationProof", "authorizedAt", "completedAt", "signerId", "sourceSha", "manifestSha256", "operatorInputSha256", "catalogSha256", "archiveSha256", "archiveId", "imageId", "rowsSha256", "checkpointSha256"],
+    "receiptStages": "operator creates cutover-only receipt; bridge-finalize independently authorizes finalizer and creates the receipt required by CONTACT B/deploy"
+  },
+  "deploymentScript": {
+    "path": ".github/scripts/deploy-contact.sh",
+    "sha256": "6dbb4adb82ccde2ead57f00222300ab6c69e1fbab9fd65aa98a7880789182d61",
+    "source": "Exact bytes from reviewedContactCommit; bash via SSH stdin, no executable-bit dependency"
+  },
+  "candidateWorkflows": [
+    {
+      "path": ".github/workflows/deploy.yml",
+      "sha256": "49345a62588498ed330955233eb77bdf5e37ee1c17ca2d55f7d042c85ec78fa2",
+      "authority": "None; manual dispatch always fails before migration or deployment"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "91922be2a0cd1bf4d7e9011c0bf633436cb510679c734ea0abb5b429e721fd03",
+      "authority": "Lint/build only with four public build configuration values; no production environment or privileged credentials"
+    }
+  ],
+  "deploymentRetry": {
+    "initialAction": "deploy",
+    "explicitInput": "Independently signed action=deploy-retry with a fresh authorization id",
+    "allowedMode": "contact-b",
+    "expectedLedger": ["20261027151100", "20261027152000", "20261029013309", "20261029090000", "20261104133255"],
+    "exactPendingVersions": [],
+    "sqlApply": false,
+    "requires": "Same approved SHA/manifest and frozen data, exact live catalog, backup and new independent signature; no migration apply"
+  },
+  "historicalGitHubProtectionObserved": {
+    "method": "Historical authenticated read-only gh api audit in FINALIZATION-003; NOT a fresh live-state attestation for Release 1",
+    "environment": "production",
+    "can_admins_bypass": true,
+    "protection_rules": ["branch_policy; required reviewers unavailable on current private-repository plan"],
+    "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true},
+    "actionsEnabled": true,
+    "activeLegacyWorkflows": 1,
+    "activeRuns": 0,
+    "repositoryHooks": 0,
+    "repositoryDeployKeys": 0,
+    "visibleSelfHostedRunners": 0,
+    "privilegedCredentialNamesToRevokeRotate": ["SUPABASE_ACCESS_TOKEN", "SUPABASE_DB_PASSWORD", "VPS_SSH_PRIVATE_KEY"],
+    "remoteMainSha": "0518f8073e2703042b3e30f7fb107b54b9231728",
+    "verdict": "NO_MANUAL_RELEASE_UNTIL_CI_RETIREMENT_AND_INDEPENDENT_AUTHORIZATION"
+  },
+  "productionBlockers": [
+    "Preflight drift and exact baseline guards must pass at authorized execution; reviewed SECURITY is required for the supplied TRUNCATE exposure",
+    "Before merge: independently verify and retire named legacy workflow, drain runs and revoke production capability; candidate workflow edits do not alter live GitHub state",
+    "Classify the new ci.yml workflow actual ID and exact source hash in external approvedNonProductionWorkflows; do not invent an ID or ignore unknown workflows",
+    "Install updated pinned external runtime/trust and genuine independent phase authorizations; confirm existing supplied backup ZIP project/restore evidence at execution, no new backup requested",
+    "Actual current app SHA/image and complete baseline guard compatibility still require authorized preflight",
+    "Business mapping/socials classification/private snapshot/freeze approvals missing",
+    "Final release commits/image digests and production acceptance missing"
+  ]
+}

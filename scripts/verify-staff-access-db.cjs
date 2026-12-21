@@ -90,7 +90,7 @@ async function main() {
       REVOKE INSERT,UPDATE,DELETE ON public.profiles FROM PUBLIC,anon,authenticated;
       CREATE POLICY profiles_self_select ON public.profiles FOR SELECT TO authenticated USING(id=auth.uid());`);
     // Use the real Phase 1 authorization helpers, not a rewritten permission model.
-    const phase1 = fs.readFileSync(path.join(root, 'supabase/migrations/0061_rbac_roles.sql'), 'utf8');
+    const phase1 = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0061_rbac_roles.sql'), 'utf8');
     for (const name of ['has_cms_capability', 'is_super_admin']) {
       const definition = phase1.match(new RegExp(`CREATE OR REPLACE FUNCTION public[.]${name}\\([^]*?\\$\\$;`));
       assert.ok(definition, `Missing actual authorization helper ${name}`);
@@ -109,7 +109,7 @@ async function main() {
       `INSERT INTO public.audit_log(user_id,user_email,action,entity_type,entity_id,details) VALUES(${quote(userId)},${quote(email)},${quote(action)},'profile',${quote(id(4))},'{"fixture":true}')`));
     directAudit(3,'staff_access_updated');
     assert.equal(auditCount(),1,'Fixture must reproduce the production vulnerability before 0062'); checks++;
-    sql(fs.readFileSync(path.join(root, 'supabase/migrations/0062_staff_access_management.sql'), 'utf8'));
+    sql(fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0062_staff_access_management.sql'), 'utf8'));
     reset();
     for (const actor of [1,3,5,6]) { // Super Admin, Staff, Admin, Editor.
       directAudit(actor,'product.updated');

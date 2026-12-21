@@ -36,7 +36,8 @@ export default function ProductTranslationEditor({ draft, busy, actionsBusy, cur
     </div>
   );
   return (
-    <div className="max-w-5xl space-y-5" data-translation-editor={locale}>
+    <div className="max-w-5xl min-w-0 space-y-5" data-translation-editor={locale} aria-busy={busy || generating}>
+      <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{busy ? "Menyimpan/memuat terjemahan…" : generating ? "Membuat kandidat draf AI; belum disimpan." : isLocaleDirty(draft) ? "Draft bahasa ini belum disimpan." : "Tidak ada perubahan lokal pada bahasa ini."} Bahasa: {locale === "en" ? "English" : "简体中文"}.</p>
       <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Terjemahan {locale === "en" ? "English" : "简体中文"}</h2>
@@ -60,7 +61,7 @@ export default function ProductTranslationEditor({ draft, busy, actionsBusy, cur
         <p className="mt-2">Cocokkan isi dan urutan setiap fitur/spesifikasi; jumlah baris yang sama tidak menjamin urutannya tetap.</p>
         {sourceChanged && <p className="mt-2">Sumber terbaru adalah revisi {currentSourceRevision}. Muat ulang data untuk meninjaunya.</p>}
       </div>}
-      {draft.message && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-100">{draft.message}</div>}
+      {draft.message && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-100">{draft.message}<p className="mt-2">Input bahasa ini tetap tersedia. Jika versi berubah atau hasil belum pasti, muat ulang dan tinjau data sebelum menyimpan lagi. Tidak ada pengulangan otomatis.</p></div>}
       <fieldset disabled={busy || generating} className="space-y-5">
         <Card className="space-y-5 p-4 sm:p-6">{paired("Nama Produk", source.name, "name")}{paired("Deskripsi", source.description, "description", true)}</Card>
         <Card className="space-y-4 p-4 sm:p-6">

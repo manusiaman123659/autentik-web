@@ -10,6 +10,6 @@ const allowed = new Set([
   'lib/actions/brands.ts',
   'lib/actions/careers.ts',
   'lib/actions/relasi.ts',
-  'supabase/migrations/0066_product_translation_foundation.sql',
+  'supabase/migrations_legacy/0066_product_translation_foundation.sql',
 ]);
 module.exports = diff => diff.trim().split(/\r?\n/).filter(file => file && !allowed.has(file)).join('\n');

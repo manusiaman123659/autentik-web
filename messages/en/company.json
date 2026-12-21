@@ -6,7 +6,7 @@
     "defaultOgDescription": "PT Autentik Karya Analitika — Industrial product solutions powered by IoT technology, supporting the success of locally manufactured products in Indonesia."
   },
   "about": {
-    "heading": "Building Smart Solutions", "highlight": "& Sustainable Automation",
+    "heading": "Smart Technology", "highlight": "is Yours",
     "introduction": "PT Autentik Karya Analitika is a smart technology company committed to integrated industrial automation and IoT solutions for laboratories, manufacturing, and workplaces across Indonesia.",
     "visionTitle": "Vision", "vision": "To become a leading company in applying smart technology for a better life.", "missionTitle": "Mission",
     "mission": {
@@ -34,8 +34,6 @@
   },
   "profile": { "badge": "Company Profile", "title": "Company Profile & Official Documents", "description": "Explore our company profile to learn more about our vision, mission, products, and services.", "format": "Interactive Document Format", "pdfAvailable": "Available as PDF", "pages": "{count} Pages", "research": "Research & Partnership" },
   "team": { "title": "Our Team", "description": "The dedicated professionals behind innovation and service at PT Autentik Karya Analitika.", "previous": "Previous", "next": "Next" },
-  "groups": { "title": "Our Group", "description": "Affiliated companies that form an integral part of the Autentik ecosystem." },
-  "partners": { "title": "Our Partners", "description": "Strategic collaboration with technology leaders and educational institutions." },
   "industryCta": { "title": "Industrial Collaboration & Procurement", "description": "Discuss laboratory instruments, furniture, calibration, and integrated technical solutions with our specialist team.", "sales": "Contact Our Sales Team", "products": "Product Catalogue" },
   "careerCta": { "title": "Careers & Internships", "description": "Join our team in developing IoT technology and industrial automation.", "view": "View Available Positions" },
   "footer": { "description": "Industrial technology provider powered by smart IoT integration.", "location": "Semarang, Central Java, Indonesia", "rights": "All rights reserved.", "email": "Email" }

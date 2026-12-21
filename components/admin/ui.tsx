@@ -25,22 +25,24 @@ export function PageHeader({
   backHref,
   actionLabel,
   actionHref,
+  action,
 }: {
   title: string;
   description?: string;
   backHref?: string;
   actionLabel?: string;
   actionHref?: string;
+  action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
-      <div>
+      <div className="min-w-0">
         {backHref && (
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0EA5A0] hover:underline mb-2"
+            className={cn(buttonClass("quiet", "sm"), "mb-2")}
           >
-            <ArrowLeft size={15} />
+            <ArrowLeft size={15} aria-hidden="true" />
             Kembali
           </Link>
         )}
@@ -49,15 +51,15 @@ export function PageHeader({
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
         )}
       </div>
-      {actionHref && actionLabel && (
+      {action ?? (actionHref && actionLabel && (
         <Link
           href={actionHref}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors whitespace-nowrap"
+           className={cn(buttonClass(), "shrink-0")}
         >
-          <Plus size={16} />
+          <Plus size={16} aria-hidden="true" />
           {actionLabel}
         </Link>
-      )}
+      ))}
     </div>
   );
 }
@@ -158,9 +160,9 @@ export function EmptyState({
       {actionHref && actionLabel && (
         <Link
           href={actionHref}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors"
+          className={buttonClass()}
         >
-          <Plus size={16} />
+          <Plus size={16} aria-hidden="true" />
           {actionLabel}
         </Link>
       )}
@@ -192,8 +194,9 @@ export function TableShell({ children, tableClassName, scrollLabel, scrollDescri
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
     <th
+      scope="col"
       className={cn(
-        "text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700",
+        "text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700",
         className
       )}
     >
@@ -207,13 +210,13 @@ export function Td({ children, className }: { children?: ReactNode; className?: 
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors";
+  "w-full min-h-11 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-red-600 dark:aria-invalid:border-red-400";
 
 export const labelClass = "block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wide";
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-xs text-red-500">{message}</p>;
+  return <p className="mt-1 text-xs text-red-700 dark:text-red-300">{message}</p>;
 }
 
 export function formatRupiah(n: number) {

@@ -15,6 +15,7 @@ import {
   Presentation,
   FileText,
   Handshake,
+  ContactRound,
 } from "lucide-react";
 
 export const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -23,6 +24,7 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
   stok: Boxes,
   produk: Package,
   compro: Presentation,
+  kontak: ContactRound,
   merek: Tags,
   karir: Briefcase,
   relasi: Users,

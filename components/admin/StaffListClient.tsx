@@ -6,6 +6,7 @@ import { Badge, TableShell, Th, Td, formatDateTime } from "@/components/admin/ui
 import PaginationBar from "@/components/admin/PaginationBar";
 import { ROLE_LABELS } from "@/lib/admin-permissions";
 import StaffAccessDialog from "@/components/admin/StaffAccessDialog";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -23,21 +24,22 @@ export default function StaffListClient({
   staff: StaffRow[];
   meId: string | null;
 }) {
+  const server = useAdminList();
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<{ mode: "role" | "status" | "provision"; target?: StaffRow } | null>(null);
-  const activeSuperCount = staff.filter((row) => row.role === "super_admin" && row.is_active).length;
+  const activeSuperCount = server?.activeSuperCount ?? staff.filter((row) => row.role === "super_admin" && row.is_active).length;
 
   const totalPages = Math.max(1, Math.ceil(staff.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = staff.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? staff : staff.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <button type="button" onClick={() => setDialog({ mode: "provision" })} className="rounded-lg bg-[#0EA5A0] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0C8C87]">Tambah Staff dari Akun</button>
       </div>
-      <TableShell>
+      <TableShell scrollLabel="Daftar akses staf">
         <thead>
           <tr>
             <Th>Nama</Th>
@@ -86,10 +88,10 @@ export default function StaffListClient({
       </TableShell>
 
       <PaginationBar
-        totalItems={staff.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? staff.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="staff"
       />
       {dialog && <StaffAccessDialog {...dialog} meId={meId}

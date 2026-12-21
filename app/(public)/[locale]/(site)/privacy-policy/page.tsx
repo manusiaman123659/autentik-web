@@ -59,11 +59,10 @@ export default async function PrivacyPolicyPage() {
           >
             <h2>1. Pendahuluan</h2>
             <p>
-              PT Autentik Karya Analitika (&quot;AKA&quot;, &quot;kami&quot;)
-              menghargai privasi setiap pengunjung dan pengguna situs ini.
-              Kebijakan ini menjelaskan informasi apa yang kami proses, bagaimana
-              informasi diperoleh, untuk apa digunakan, serta langkah yang kami
-              lakukan untuk menanganinya.
+              PT Autentik Karya Analitika menghargai privasi setiap pengunjung
+              dan pengguna situs ini. Kebijakan ini menjelaskan informasi apa
+              yang kami proses, bagaimana informasi diperoleh, untuk apa
+              digunakan, serta langkah yang kami lakukan untuk menanganinya.
             </p>
             <p>
               Kebijakan ini berlaku untuk situs ini dan dibaca bersama dengan{" "}
@@ -163,9 +162,9 @@ export default async function PrivacyPolicyPage() {
               Anda dapat mendaftar dan masuk menggunakan email atau dengan opsi
               masuk menggunakan Google. Proses login Google berlangsung di
               layanan Google, sehingga kata sandi Google Anda tidak pernah
-              diterima maupun disimpan oleh AKA. Kami hanya menerima
-              informasi bahwa Anda berhasil masuk beserta identitas akun
-              terkait.
+              diterima maupun disimpan oleh PT Autentik Karya Analitika. Kami
+              hanya menerima informasi bahwa Anda berhasil masuk beserta
+              identitas akun terkait.
             </p>
             <p>
               Anda bertanggung jawab menjaga kerahasiaan akun dan kata sandi
@@ -181,16 +180,16 @@ export default async function PrivacyPolicyPage() {
               diproses.
             </p>
             <p>
-              AKA menyimpan informasi pesanan dan status pembayaran yang
-              diperlukan oleh aplikasi, yaitu identitas pesanan (misalnya kode
-              pesanan), status pembayaran, waktu pembayaran, serta identitas
-              transaksi dari penyedia pembayaran. Kami tidak menyimpan nomor
-              kartu, CVV, maupun kredensial kartu Anda.
+              PT Autentik Karya Analitika menyimpan informasi pesanan dan status
+              pembayaran yang diperlukan oleh aplikasi, yaitu identitas pesanan
+              (misalnya kode pesanan), status pembayaran, waktu pembayaran,
+              serta identitas transaksi dari penyedia pembayaran. Kami tidak
+              menyimpan nomor kartu, CVV, maupun kredensial kartu Anda.
             </p>
 
-            <h2>7. Cookie dan Penyimpanan Browser</h2>
+            <h2>7. Cookie dan Penyimpanan Peramban</h2>
             <p>
-              Website menggunakan cookie dan penyimpanan pada browser yang
+              Situs web menggunakan cookie dan penyimpanan pada peramban yang
               diperlukan untuk menjaga sesi pengguna, menyimpan preferensi,
               keranjang belanja, status checkout, serta mendukung fungsi dan
               keamanan layanan.
@@ -257,7 +256,7 @@ export default async function PrivacyPolicyPage() {
                 <strong>Vercel</strong> — hosting dan penyajian halaman situs;
               </li>
               <li>
-                <strong>recruitment.tekna.id</strong> — portal rekrutmen yang
+                <strong>career.mikacares.co.id</strong> — portal rekrutmen yang
                 menerima data lamaran apabila Anda melanjutkan proses lamaran ke
                 sana.
               </li>
@@ -273,14 +272,14 @@ export default async function PrivacyPolicyPage() {
 
             <h2>10. Lowongan Kerja dan Portal Rekrutmen</h2>
             <p>
-              Halaman Karier menampilkan lowongan kerja AKA. Apabila Anda
-              melanjutkan proses lamaran ke{" "}
+              Halaman Karier menampilkan lowongan kerja PT Autentik Karya
+              Analitika. Apabila Anda melanjutkan proses lamaran ke{" "}
               <a
-                href="https://recruitment.tekna.id"
+                href="https://career.mikacares.co.id/"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                https://recruitment.tekna.id
+                https://career.mikacares.co.id
               </a>
               , data yang Anda isi di sana diproses melalui sistem rekrutmen
               terkait dan tunduk pada kebijakan portal tersebut, bukan oleh
@@ -322,10 +321,10 @@ export default async function PrivacyPolicyPage() {
 
             <h2>14. Hak dan Permintaan Pengguna</h2>
             <p>
-              Pengguna dapat menghubungi AKA untuk meminta bantuan terkait
-              informasi akun, koreksi data, atau pertanyaan mengenai penggunaan
-              data pribadi. Silakan hubungi kami melalui kontak pada bagian
-              akhir kebijakan ini.
+              Pengguna dapat menghubungi PT Autentik Karya Analitika untuk
+              meminta bantuan terkait informasi akun, koreksi data, atau
+              pertanyaan mengenai penggunaan data pribadi. Silakan hubungi kami
+              melalui kontak pada bagian akhir kebijakan ini.
             </p>
 
             <h2>15. Privasi Anak</h2>
@@ -340,10 +339,10 @@ export default async function PrivacyPolicyPage() {
             <p>
               Situs ini dapat memuat tautan ke situs, portal, atau layanan pihak
               ketiga — termasuk portal rekrutmen, tautan WhatsApp, media sosial,
-              dan peta lokasi. AKA tidak bertanggung jawab atas kebijakan
-              privasi, ketentuan, maupun praktik pihak ketiga tersebut. Kami
-              menyarankan Anda meninjau kebijakan yang berlaku di layanan
-              tujuan.
+              dan peta lokasi. PT Autentik Karya Analitika tidak bertanggung
+              jawab atas kebijakan privasi, ketentuan, maupun praktik pihak
+              ketiga tersebut. Kami menyarankan Anda meninjau kebijakan yang
+              berlaku di layanan tujuan.
             </p>
 
             <h2>17. Perubahan Kebijakan</h2>

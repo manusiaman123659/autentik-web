@@ -152,6 +152,20 @@ export function normalizeMikaLogoUrl(
   return null;
 }
 
+export function sanitizePublicJobTitle(title: string): string {
+  return title
+    .replace(/\s*\(\s*AKA\s*\)\s*/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+export function sanitizePublicJobLocation(location: string): string {
+  return location
+    .replace(/\s*\(\s*Anak\s+Perusahaan\s+PT\s+Mitra\s+Karya\s+Analitika\s*\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function normalizeMikaCompany(
   company: MikaCompany,
   baseUrl?: string | null,
@@ -159,7 +173,7 @@ export function normalizeMikaCompany(
   return {
     id: company.id,
     name: company.name,
-    city: company.city,
+    city: company.city ? sanitizePublicJobLocation(company.city) : company.city,
     logo: normalizeMikaLogoUrl(company.logo, baseUrl),
   };
 }
@@ -171,10 +185,10 @@ export function normalizeMikaJob(
   const education = job.education_requirements;
   return {
     id: job.id,
-    title: job.title,
+    title: sanitizePublicJobTitle(job.title),
     status: job.status,
     employment_type: job.employment_type,
-    location: job.location,
+    location: sanitizePublicJobLocation(job.location),
     salary: { min: job.salary.min, max: job.salary.max, currency: job.salary.currency, formatted: job.salary.formatted ?? null },
     quota: job.quota,
     deadline: job.deadline,

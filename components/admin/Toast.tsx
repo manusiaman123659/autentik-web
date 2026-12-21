@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, XCircle, Info, X } from "lucide-react";
+import { buttonClass } from "./ui";
 
 type ToastKind = "success" | "error" | "info";
 
@@ -35,39 +37,56 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((kind: ToastKind, message: string) => {
     const id = ++counter.current;
-    setToasts((prev) => [...prev, { id, kind, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+    if (!message.trim()) return;
+    setToasts((prev) => prev.some((item) => item.kind === kind && item.message === message) ? prev : [...prev, { id, kind, message }]);
   }, []);
 
-  const dismiss = (id: number) => setToasts((prev) => prev.filter((t) => t.id !== id));
+  const dismiss = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
 
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm">
-        {toasts.map((t) => {
-          const s = STYLES[t.kind];
-          return (
-            <div
-              key={t.id}
-              className={`flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${s.ring}`}
-              role="status"
-            >
-              <span className={`mt-0.5 ${s.iconColor}`}>{s.icon}</span>
-              <p className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{t.message}</p>
-              <button
-                onClick={() => dismiss(t.id)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                aria-label="Tutup notifikasi"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      <ToastViewport toasts={toasts} dismiss={dismiss} />
     </ToastContext.Provider>
   );
+}
+
+function ToastViewport({ toasts, dismiss }: { toasts: ToastItem[]; dismiss: (id: number) => void }) {
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => {
+    // A native modal makes body-level notifications inert; follow the topmost open dialog.
+    const sync = () => setHost(Array.from(document.querySelectorAll("dialog[open]")).at(-1) ?? document.body);
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+    return () => observer.disconnect();
+  }, []);
+  if (!host) return null;
+  return createPortal(
+    <div aria-label="Notifikasi" className="fixed bottom-4 right-4 z-[120] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm flex-col gap-2 overflow-y-auto">
+      {toasts.map((item) => <ToastNotice key={item.id} item={item} dismiss={dismiss} />)}
+    </div>, host
+  );
+}
+
+function ToastNotice({ item, dismiss }: { item: ToastItem; dismiss: (id: number) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const style = STYLES[item.kind];
+  useEffect(() => {
+    if (item.kind === "error" || hovered || focused) return;
+    const timer = setTimeout(() => dismiss(item.id), 4500);
+    return () => clearTimeout(timer);
+  }, [item.id, item.kind, hovered, focused, dismiss]);
+  return <div role={item.kind === "error" ? "alert" : "status"} aria-atomic="true"
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+    className={`flex items-start gap-2 rounded-xl border px-3 py-3 shadow-lg ${style.ring}`}>
+    <span aria-hidden="true" className={`mt-1 ${style.iconColor}`}>{style.icon}</span>
+    <p className="min-w-0 flex-1 break-words text-sm font-medium text-slate-800 dark:text-slate-100">{item.message}</p>
+    <button type="button" onClick={(event) => {
+      if (document.activeElement === event.currentTarget) event.currentTarget.closest<HTMLDialogElement>("dialog")?.focus();
+      dismiss(item.id);
+    }} className={buttonClass("quiet", "sm")} aria-label="Tutup notifikasi"><X size={16} aria-hidden="true" /></button>
+  </div>;
 }

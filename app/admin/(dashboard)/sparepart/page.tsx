@@ -1,37 +1,24 @@
 import type { Metadata } from "next";
-import { getAdminUser } from "@/lib/admin";
-import { listProductsByType } from "@/lib/admin-data";
+import type { AdminSearchParams } from "@/lib/admin-list";
 import { PageHeader } from "@/components/admin/ui";
-import SparepartListClient from "@/components/admin/SparepartListClient";
+import AdminListSection from "@/components/admin/AdminListSection";
+import AdminCreateLink from "@/components/admin/AdminCreateLink";
 
 export const metadata: Metadata = {
   title: "Katalog Komponen | Autentik CMS",
 };
 
-export default async function AdminSparepartPage() {
-  const [canManageLifecycle, canRestoreTrashed] = [
-    Boolean(await getAdminUser("shipping")),
-    Boolean(await getAdminUser("sensitive")),
-  ];
-  const products = await listProductsByType("sparepart", undefined, {
-    includeArchived: true,
-    includeTrashed: canRestoreTrashed,
-  });
+export default async function AdminSparepartPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
     <div className="max-w-6xl">
       <PageHeader
         title="Katalog Komponen"
         description="Komponen yang tampil di Marketplace Komponen"
-        actionLabel="Tambah Komponen"
-        actionHref="/admin/sparepart/new"
+        action={<AdminCreateLink kind="product-component" href="/admin/sparepart/new">Tambah Komponen</AdminCreateLink>}
       />
 
-      <SparepartListClient
-        products={products}
-        canManageLifecycle={canManageLifecycle}
-        canRestoreTrashed={canRestoreTrashed}
-      />
+      <AdminListSection kind="components" searchParams={searchParams} />
     </div>
   );
 }

@@ -4,28 +4,40 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import { Crop, Loader2, RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { getCroppedImg } from "@/lib/media/cropImage";
+import type { DraftCrop } from "@/lib/admin-draft-recovery";
 
 interface ImageCropperModalProps {
   imageSrc: string;
   sourceName?: string;
   progressText?: string;
   opener?: HTMLElement | null;
-  onApply: (croppedBlob: Blob) => void | Promise<void>;
+  onApply: (croppedBlob: Blob, crop?: DraftCrop) => void | Promise<void>;
   onError: (stage: "source" | "crop") => void;
   onClose: () => void;
+  initialDraft?: DraftCrop;
+  onDraftChange?: (draft: DraftCrop) => void;
 }
 
-export default function ImageCropperModal({ imageSrc, sourceName, opener, progressText = "Memproses hasil crop…", onApply, onError, onClose }: ImageCropperModalProps) {
+export default function ImageCropperModal({ imageSrc, sourceName, opener, progressText = "Memproses hasil crop…", onApply, onError, onClose, initialDraft, onDraftChange }: ImageCropperModalProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef(true);
   const applyLock = useRef(false);
   const request = useRef<object | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
+  const [crop, setCrop] = useState({ x: initialDraft?.x ?? 0, y: initialDraft?.y ?? 0 });
+  const [zoom, setZoom] = useState(initialDraft?.zoom ?? 1);
+  const [rotation, setRotation] = useState(initialDraft?.rotation ?? 0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [processing, setProcessing] = useState(false);
+  const draft = useRef<DraftCrop>({ x: initialDraft?.x ?? 0, y: initialDraft?.y ?? 0, zoom: initialDraft?.zoom ?? 1, rotation: initialDraft?.rotation ?? 0, pixels: initialDraft?.pixels });
+  const draftListener = useRef(onDraftChange);
+  useEffect(() => { draftListener.current = onDraftChange; }, [onDraftChange]);
+  const reportDraft = useCallback((next: Partial<DraftCrop>) => {
+    draft.current = { ...draft.current, ...next };
+    draftListener.current?.(draft.current);
+  }, []);
+  const changeZoom = (next: number | ((value: number) => number)) => { const value = typeof next === "function" ? next(draft.current.zoom) : next; setZoom(value); reportDraft({ zoom: value }); };
+  const changeRotation = (next: (value: number) => number) => { const value = next(draft.current.rotation); setRotation(value); reportDraft({ rotation: value }); };
 
   useEffect(() => {
     active.current = true;
@@ -40,8 +52,8 @@ export default function ImageCropperModal({ imageSrc, sourceName, opener, progre
   }, [opener]);
 
   const onCropComplete = useCallback((_: unknown, pixels: { x: number; y: number; width: number; height: number }) => {
-    if (active.current && !applyLock.current) setCroppedAreaPixels(pixels);
-  }, []);
+    if (active.current && !applyLock.current) { setCroppedAreaPixels(pixels); reportDraft({ pixels }); }
+  }, [reportDraft]);
 
   function close() {
     if (!active.current) return;
@@ -63,7 +75,7 @@ export default function ImageCropperModal({ imageSrc, sourceName, opener, progre
     try {
       const blob = await getCroppedImg(imageSrc, { ...croppedAreaPixels }, rotation);
       if (!active.current || request.current !== token) return;
-      await onApply(blob);
+      await onApply(blob, draft.current);
     } catch {
       if (active.current && request.current === token) fail("crop");
     } finally {
@@ -101,23 +113,23 @@ export default function ImageCropperModal({ imageSrc, sourceName, opener, progre
       <button type="button" autoFocus onClick={close} aria-label="Tutup pemotongan" className={controlClass}><X size={18} aria-hidden="true" /></button>
     </div>
     <div aria-busy={processing} className="relative h-72 bg-slate-950 sm:h-80">
-      <Cropper image={imageSrc} crop={crop} zoom={zoom} rotation={rotation} aspect={1} cropShape="round"
-        onCropChange={value => { if (!applyLock.current) setCrop(value); }}
-        onZoomChange={value => { if (!applyLock.current) setZoom(value); }} onCropComplete={onCropComplete}
+      <Cropper image={imageSrc} crop={crop} zoom={zoom} rotation={rotation} aspect={1} cropShape="round" initialCroppedAreaPixels={initialDraft?.pixels}
+        onCropChange={value => { if (!applyLock.current) { setCrop(value); reportDraft(value); } }}
+        onZoomChange={value => { if (!applyLock.current) changeZoom(value); }} onCropComplete={onCropComplete}
         mediaProps={{ onError: () => fail("source") }}
         cropperProps={{ "aria-label": "Area potong foto" }}
         classes={{ cropAreaClassName: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0EA5A0]" }} />
     </div>
     <div className="space-y-3 border-t border-slate-200 px-5 py-4 dark:border-slate-700">
       <div className="flex items-center gap-3">
-        <button type="button" disabled={processing} aria-label="Perkecil foto" className={controlClass} onClick={() => setZoom(value => Math.max(1, value - 0.1))}><ZoomOut size={16} aria-hidden="true" /></button>
+        <button type="button" disabled={processing} aria-label="Perkecil foto" className={controlClass} onClick={() => changeZoom(value => Math.max(1, value - 0.1))}><ZoomOut size={16} aria-hidden="true" /></button>
         <input type="range" aria-label="Zoom foto" aria-valuetext={`${zoom.toFixed(2)} kali`} min={1} max={3} step={0.01} value={zoom} disabled={processing}
-          onChange={event => setZoom(Number(event.target.value))} className="h-11 min-w-0 flex-1 accent-[#0EA5A0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0EA5A0]" />
-        <button type="button" disabled={processing} aria-label="Perbesar foto" className={controlClass} onClick={() => setZoom(value => Math.min(3, value + 0.1))}><ZoomIn size={16} aria-hidden="true" /></button>
+          onChange={event => changeZoom(Number(event.target.value))} className="h-11 min-w-0 flex-1 accent-[#0EA5A0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0EA5A0]" />
+        <button type="button" disabled={processing} aria-label="Perbesar foto" className={controlClass} onClick={() => changeZoom(value => Math.min(3, value + 0.1))}><ZoomIn size={16} aria-hidden="true" /></button>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" disabled={processing} className={controlClass} onClick={() => setRotation(value => value - 90)}><RotateCcw size={16} aria-hidden="true" />Putar Kiri</button>
-        <button type="button" disabled={processing} className={controlClass} onClick={() => setRotation(value => value + 90)}><RotateCw size={16} aria-hidden="true" />Putar Kanan</button>
+        <button type="button" disabled={processing} className={controlClass} onClick={() => changeRotation(value => value - 90)}><RotateCcw size={16} aria-hidden="true" />Putar Kiri</button>
+        <button type="button" disabled={processing} className={controlClass} onClick={() => changeRotation(value => value + 90)}><RotateCw size={16} aria-hidden="true" />Putar Kanan</button>
       </div>
       <p role="status" aria-live="polite" className="text-center text-xs text-slate-500 dark:text-slate-400">{processing ? progressText : "Atur posisi dan zoom. Foto belum diunggah sampai Anda memilih Gunakan Foto Ini."}</p>
     </div>

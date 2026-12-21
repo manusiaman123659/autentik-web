@@ -3,6 +3,7 @@ import { getAdminUser } from "@/lib/admin";
 import AdminShell from "@/components/admin/AdminShell";
 import AdminThemeProvider from "@/components/admin/AdminThemeProvider";
 import { ToastProvider } from "@/components/admin/Toast";
+import { DraftRecoverySession } from "@/components/admin/DraftRecoveryProvider";
 
 export default async function AdminDashboardLayout({
   children,
@@ -15,7 +16,7 @@ export default async function AdminDashboardLayout({
   return (
     <ToastProvider>
       <AdminThemeProvider>
-        <AdminShell user={admin}>{children}</AdminShell>
+        <DraftRecoverySession key={admin.id} userId={admin.id}><AdminShell user={admin}>{children}</AdminShell></DraftRecoverySession>
       </AdminThemeProvider>
     </ToastProvider>
   );

@@ -12,6 +12,22 @@ import { getAdminUser, requireCapability } from "@/lib/admin";
 import { APPLICATION_ROLES, hasCapability, isCmsRole, type CmsRole } from "@/lib/admin-permissions";
 import { parseBankAccount, type BankAccount } from "@/lib/bank-account";
 import { toProductAttributes, type ProductAttributes } from "@/lib/product-attributes";
+import { toPrivateContactSettingsSnapshot, type ContactSettingRow, type ContactSettingsSnapshot } from "@/lib/company-contact";
+
+export async function getContactSettingsForAdmin(): Promise<{
+  success: boolean; message: string; settings?: ContactSettingsSnapshot;
+}> {
+  await requireCapability("content");
+  try {
+    const supabase = await getSupabase();
+    const { data, error } = await supabase.from("site_settings")
+      .select("key,value,updated_at").in("key", ["contact", "socials", "contact_page", "whatsapp_archive"]);
+    if (error) return { success: false, message: "Pengaturan belum dapat dimuat. Form dikunci agar data tidak tertimpa. Periksa koneksi dan izin RLS." };
+    return { success: true, message: "", settings: toPrivateContactSettingsSnapshot((data ?? []) as ContactSettingRow[]) };
+  } catch {
+    return { success: false, message: "Pengaturan dasar atau versinya belum tersedia. Form dikunci. Minta operator meninjau prasyarat migration 0071 dan coba muat ulang." };
+  }
+}
 
 export interface ProductRow extends ProductAttributes {
   id: string;

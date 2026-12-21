@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "@/i18n/navigation";
 import {
   MessageCircle,
@@ -14,8 +14,7 @@ import { faqItems } from "@/lib/data/faq";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
 import HoneypotField from "@/components/ui/HoneypotField";
 import { withHoneypotPayload } from "@/lib/anti-spam";
-import { createClient } from "@/utils/supabase/client";
-import { resolveWhatsAppContacts, type ResolvedWhatsAppContacts } from "@/lib/communication";
+import type { ResolvedWhatsAppContacts } from "@/lib/communication";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -23,6 +22,14 @@ interface ChatMessage {
 }
 
 const CHAT_TIMEOUT_MS = 25000;
+
+function readPublicContact(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as { label?: unknown; number?: unknown };
+  return typeof raw.label === "string" && typeof raw.number === "string" && /^[1-9][0-9]{9,14}$/.test(raw.number)
+    ? { label: raw.label, number: raw.number }
+    : null;
+}
 
 export default function FaqWidget() {
   const pathname = usePathname();
@@ -41,26 +48,58 @@ export default function FaqWidget() {
     ppicAka: null,
     mikaSales: null,
   });
+  const [waState, setWaState] = useState<"loading" | "ready" | "error">("loading");
+  const waSequence = useRef(0);
+  const waInFlight = useRef<AbortController | null>(null);
+
+  const refreshContacts = useCallback(() => {
+    const sequence = ++waSequence.current;
+    waInFlight.current?.abort();
+    const controller = new AbortController();
+    waInFlight.current = controller;
+    setWaState("loading");
+    fetch("/api/public/contact-channels", { cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then((data: { ppicAka?: unknown; mikaSales?: unknown } | null) => {
+        if (sequence !== waSequence.current) return;
+        setWaContacts({ ppicAka: readPublicContact(data?.ppicAka), mikaSales: readPublicContact(data?.mikaSales) });
+        setWaState("ready");
+      })
+      .catch(() => {
+        if (sequence !== waSequence.current) return;
+        setWaState("error");
+      })
+      .finally(() => {
+        if (waInFlight.current === controller) waInFlight.current = null;
+      });
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const supabase = createClient();
-    (async () => {
-      const { data } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", "whatsapp")
-        .maybeSingle();
-      if (cancelled) return;
-      const value = (data as { value?: unknown } | null)?.value;
-      setWaContacts(resolveWhatsAppContacts(value));
-    })().catch(() => {
-      if (!cancelled) setWaContacts({ ppicAka: null, mikaSales: null });
-    });
+    void Promise.resolve().then(refreshContacts);
     return () => {
-      cancelled = true;
+      // Invalidate any late response after unmount, then abort the pending request.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup runs once on unmount by design
+      waSequence.current++;
+      waInFlight.current?.abort();
     };
-  }, []);
+  }, [refreshContacts]);
+
+  useEffect(() => {
+    if (!open) return;
+    void Promise.resolve().then(refreshContacts);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") refreshContacts();
+    };
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [open, refreshContacts]);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -315,20 +354,33 @@ export default function FaqWidget() {
           <div className="shrink-0 px-3 py-2.5 border-t" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--bg-secondary)" }}>
             <div className="grid grid-cols-2 gap-2">
               <WhatsAppButton
-                number={waContacts.ppicAka?.number ?? null}
+                number={waState === "ready" ? waContacts.ppicAka?.number ?? null : null}
                 label="Tanya Komponen"
-                message="Halo PPIC AKA, saya ingin bertanya mengenai komponen atau pesanan Marketplace Komponen."
+                message="Halo Tim PT Autentik Karya Analitika, saya ingin bertanya mengenai komponen atau pesanan."
                 variant="button"
                 className="w-full px-2 py-2 rounded-lg text-xs"
               />
               <WhatsAppButton
-                number={waContacts.mikaSales?.number ?? null}
+                number={waState === "ready" ? waContacts.mikaSales?.number ?? null : null}
                 label="Sales & Custom"
-                message="Halo Admin MIKA, saya ingin bertanya mengenai produk, sparepart, custom, atau distribusi."
+                message="Halo Tim PT Autentik Karya Analitika, saya ingin bertanya mengenai produk, layanan kustom, atau distribusi."
                 variant="button"
                 className="w-full px-2 py-2 rounded-lg text-xs"
               />
             </div>
+            {waState === "loading" && (
+              <p role="status" className="text-center text-[11px] mt-2" style={{ color: "var(--text-muted)" }}>
+                Memuat kontak terbaru…
+              </p>
+            )}
+            {waState === "error" && (
+              <p role="alert" className="text-center text-[11px] mt-2" style={{ color: "var(--text-muted)" }}>
+                Kontak belum dapat dimuat.{" "}
+                <button type="button" onClick={refreshContacts} className="font-semibold text-[#0EA5A0] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500">
+                  Coba lagi
+                </button>
+              </p>
+            )}
             <p className="text-center text-[11px] mt-2" style={{ color: "var(--text-muted)" }}>
               Tim kami membalas dalam 1–2 hari kerja
             </p>

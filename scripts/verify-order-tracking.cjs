@@ -198,7 +198,7 @@ async function main() {
     await assert.rejects(() => f.load('@/app/(public)/[locale]/(site)/store/orders/[code]/page').default({ params: Promise.resolve({ code: 'ORD-FIXTURE', locale: 'id' }), searchParams: Promise.resolve({}) }), options.foreign ? /NOT_FOUND/ : /REDIRECT/);
     checks++;
   }
-  const sql = fs.readFileSync(path.join(root, 'supabase/migrations/0063_order_tracking_hardening.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0063_order_tracking_hardening.sql'), 'utf8');
   check(!/ADD COLUMN|ALTER TABLE public.orders|payment_status\s*=|shipping_cost\s*=|subtotal\s*=|total\s*=|stock\s*=/i.test(sql), 'No order columns or financial/stock mutation');
   check(sql.includes('FOR UPDATE') && sql.includes('IS DISTINCT FROM p_expected_updated_at'), 'Locked version comparison');
   check(sql.includes("'order.tracking_updated'") && sql.includes('INSERT INTO public.audit_log'), 'Atomic audit in mutation body');
@@ -226,7 +226,7 @@ async function main() {
   const immutableSql = sql.replace(/\r\n/g, '\n');
   const immutableBlob = crypto.createHash('sha1').update(`blob ${Buffer.byteLength(immutableSql)}\0`).update(immutableSql).digest('hex');
   check(immutableBlob === 'fae6fb784b2912a2ad2e9b6ddd9c9b7c9a443a67', 'Live immutable 0063 remains byte-identical after line-ending normalization');
-  const contractPath = path.join(root, 'supabase/migrations/0064_retire_legacy_order_fulfillment.sql');
+  const contractPath = path.join(root, 'supabase/migrations_legacy/0064_retire_legacy_order_fulfillment.sql');
   check(fs.existsSync(contractPath), '0064 contract migration exists for review');
   const contract = fs.readFileSync(contractPath, 'utf8');
   const revoke = contract.match(/REVOKE EXECUTE ON FUNCTION public\.update_order_fulfillment\(uuid, text, text, text\)\s+FROM ([^;]+);/);

@@ -6,20 +6,22 @@ import { PackageSearch } from "lucide-react";
 import type { ContactMessageRow } from "@/lib/admin-data";
 import { Badge, TableShell, Th, Td, formatDateTime } from "@/components/admin/ui";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
 export default function InquiryListClient({ messages }: { messages: ContactMessageRow[] }) {
+  const server = useAdminList();
   const [page, setPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(messages.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = messages.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? messages : messages.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   return (
     <div className="space-y-4">
-      <TableShell>
+      <TableShell scrollLabel="Daftar pesan masuk">
         <thead>
           <tr>
             <Th>Pengirim</Th>
@@ -38,7 +40,7 @@ export default function InquiryListClient({ messages }: { messages: ContactMessa
             >
               <Td>
                 <Link
-                  href={`/admin/inquiry/${m.id}`}
+                  href={server?.detailHref(m.id) ?? `/admin/inquiry/${m.id}`}
                   className="font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block"
                 >
                   {m.full_name}
@@ -69,10 +71,10 @@ export default function InquiryListClient({ messages }: { messages: ContactMessa
       </TableShell>
 
       <PaginationBar
-        totalItems={messages.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? messages.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="pesan"
       />
     </div>

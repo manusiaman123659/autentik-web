@@ -72,9 +72,9 @@ eq(lines.map(rules.needsPurchaseReview), [true, true], 'Different variants do no
 eq(lines[0].stock, 9, 'Uses selected variant stock');
 eq(rules.refreshPurchaseRules([item], variantRows)[0].purchase_unavailable, true, 'Legacy unselected variant blocked');
 const crypto = require('node:crypto');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/0068_product_attributes.sql'), 'utf8').replace(/\r\n?/g, '\n');
-const oldSQL = fs.readFileSync(path.join(root, 'supabase/migrations/0047_shipping_safety_admin_patch.sql'), 'utf8').replace(/\r\n?/g, '\n');
-const wrapperSQL = fs.readFileSync(path.join(root, 'supabase/migrations/0060_checkout_idempotency.sql'), 'utf8').replace(/\r\n?/g, '\n');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0068_product_attributes.sql'), 'utf8').replace(/\r\n?/g, '\n');
+const oldSQL = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0047_shipping_safety_admin_patch.sql'), 'utf8').replace(/\r\n?/g, '\n');
+const wrapperSQL = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0060_checkout_idempotency.sql'), 'utf8').replace(/\r\n?/g, '\n');
 const definition = (sql, name) => sql.match(new RegExp(`CREATE (?:OR REPLACE )?FUNCTION public[.]${name}\\([^]*?\\$\\$;`))[0];
 const body = sql => sql.slice(sql.indexOf('AS $$') + 5, sql.lastIndexOf('$$;'));
 const md5 = value => crypto.createHash('md5').update(value).digest('hex');

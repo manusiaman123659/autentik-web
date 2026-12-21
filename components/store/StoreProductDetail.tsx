@@ -146,7 +146,7 @@ export default function StoreProductDetail({ product, display, locale, ppicAkaNu
               name={product.name} slug={product.slug} waNumber={mikaSalesNumber} variant="detail" />}
           </div>
           {isReady && <WhatsAppButton number={ppicAkaNumber} label={t("consult")}
-            message={`Halo PPIC AKA, saya ingin menanyakan ketersediaan komponen ${product.name}`} variant="link"
+            message={`Halo Admin AKA, saya ingin menanyakan ketersediaan komponen ${product.name}`} variant="link"
             className="min-h-11 w-full flex items-center justify-center rounded border border-base px-3 py-2 text-sm text-body focus-visible:outline-2" />}
           <p className="text-xs text-body border-t border-base pt-4">{t("original")} · {t("warranty")}</p>
         </section>

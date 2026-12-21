@@ -20,8 +20,20 @@ import CompanyProfileViewer, {
   type ComproManifestProp,
 } from "@/components/ui/CompanyProfileViewer";
 import TeamCarousel from "@/components/about/TeamCarousel";
+import Brands from "@/components/home/Brands";
 import { createClient } from "@/utils/supabase/server";
-import { listPublicGroups, listPublicPartners, listPublicTeamMembers } from "@/lib/public-data";
+import { listPublishedPortfolios } from "@/lib/portfolio-data";
+import { groups as staticGroups } from "@/lib/data/groups";
+import { partners as staticPartners } from "@/lib/data/partners";
+import {
+  listPublicBrands,
+  listPublicCertificates,
+  listPublicGroups,
+  listPublicPartners,
+  listPublicTeamMembers,
+} from "@/lib/public-data";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const current = await getLocale();
@@ -107,13 +119,28 @@ export default async function AboutPage() {
   const t = await getTranslations({ locale, namespace: "company" });
   const common = await getTranslations({ locale, namespace: "common" });
   const messages = await loadMessages(locale);
-  const [comproManifest, groups, allPartners, teamMembers] = await Promise.all([
+  const [
+    comproManifest,
+    brandItems,
+    publicGroups,
+    publicPartners,
+    publicCertificates,
+    portfolioRes,
+    teamMembers,
+  ] = await Promise.all([
     getComproManifest(),
+    listPublicBrands(),
     listPublicGroups(),
     listPublicPartners(),
+    listPublicCertificates(),
+    listPublishedPortfolios(),
     listPublicTeamMembers(),
   ]);
-  const partners = allPartners.filter((partner) => partner.category === "education");
+  const homeGroups = publicGroups.length > 0 ? publicGroups : staticGroups;
+  const homePartners = publicPartners.length > 0 ? publicPartners : staticPartners;
+  const trademarkEntries = portfolioRes.entries.filter(
+    (entry) => entry.entry_kind === "trademark",
+  );
   return (
     <>
       {/* ─── Section 1: Hero & Sekilas Perusahaan ─── */}
@@ -137,25 +164,22 @@ export default async function AboutPage() {
         <div className="max-w-7xl mx-auto px-6 lg:px-16 relative z-10">
           {/* Hero Header */}
           <AnimatedElement type="fade-up" className="text-center mb-16">
-            <div className="mb-8 w-32 h-32 mx-auto flex justify-center items-center hover:scale-105 transition-all duration-500 bg-white rounded-full p-4 shadow-2xl">
+            <div className="mb-7 flex justify-center">
               <Image
-                src="/images/logo_aka/LOGO_AKA.jpg"
+                src="/images/logo_aka/logo-autentik-transparent.png"
                 alt={common("logo")}
-                width={200}
-                height={200}
-                className="w-24 h-24 p-1 object-contain transition-transform duration-500"
+                width={128}
+                height={128}
+                priority
+                className="h-24 w-24 md:h-28 md:w-28 object-contain transition-transform duration-500 hover:scale-105 dark:drop-shadow-[0_0_16px_rgba(255,255,255,0.16)]"
               />
             </div>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-heading mb-4 leading-tight">
-              {t("about.heading")}
-              <br />
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-heading mb-5 leading-tight">
+              {t("about.heading")}{" "}
               <span className="text-[#0EA5A0]">{t("about.highlight")}</span>
             </h1>
-            <p className="text-lg md:text-xl text-body dark:text-slate-300 leading-relaxed max-w-3xl mx-auto mb-4">
+            <p className="text-lg md:text-xl text-body dark:text-slate-300 leading-relaxed max-w-3xl mx-auto">
               {t("about.introduction")}
-            </p>
-            <p className="text-sm text-slate-400 font-light">
-              Smart Technology is Yours
             </p>
           </AnimatedElement>
 
@@ -387,98 +411,20 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Combined GRUP KAMI & PARTNER KAMI Section */}
-      <section className="py-24 px-6 lg:px-16 text-heading bg-page-alt dark:bg-navy-900">
-        <div className="max-w-7xl mx-auto">
-          <AnimatedElement type="fade-up">
-            <div className="flex flex-col xl:flex-row gap-16 xl:gap-12 justify-between">
-              
-              {/* LEFT HALF: GRUP KAMI */}
-              <div className="w-full xl:w-1/2">
-                <div className="text-center xl:text-left mb-10">
-                  <h2 className="text-3xl font-bold tracking-tight text-heading mb-3">
-                    {t("groups.title")}
-                  </h2>
-                  <p className="text-body dark:text-slate-300 text-sm max-w-lg mx-auto xl:mx-0">
-                    {t("groups.description")}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
-                  {groups.map((group) => (
-                    <div
-                      key={group.id}
-                      className="bg-white rounded-2xl p-4 h-36 sm:h-40 flex flex-col items-center justify-center shadow-lg transition-transform duration-300 hover:-translate-y-1 border border-white/10"
-                    >
-                      {group.logoUrl ? (
-                        <Image
-                          src={group.logoUrl}
-                          alt={group.name}
-                          width={140}
-                          height={70}
-                          className="max-h-24 max-w-[85%] object-contain"
-                        />
-                      ) : (
-                        <div className="text-center">
-                          <span className="font-extrabold text-xl text-slate-800 tracking-wider block">
-                            {group.name}
-                          </span>
-                          {group.legalName && (
-                            <span className="text-[10px] text-slate-500 block mt-1">
-                              {group.legalName}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* VERTICAL DIVIDER LINE */}
-              <div className="hidden xl:block w-px bg-slate-300 dark:bg-white/15 self-stretch" />
-
-              {/* RIGHT HALF: PARTNER KAMI */}
-              <div className="w-full xl:w-1/2">
-                <div className="text-center xl:text-left mb-10">
-                  <h2 className="text-3xl font-bold tracking-tight text-heading mb-3">
-                    {t("partners.title")}
-                  </h2>
-                  <p className="text-body dark:text-slate-300 text-sm max-w-lg mx-auto xl:mx-0">
-                    {t("partners.description")}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
-                  {partners.map((partner) => (
-                    <div
-                      key={partner.id}
-                      className="bg-white rounded-2xl p-4 h-36 sm:h-40 flex flex-col items-center justify-center shadow-lg transition-transform duration-300 hover:-translate-y-1 border border-white/10"
-                    >
-                      {partner.logoUrl ? (
-                        <Image
-                          src={partner.logoUrl}
-                          alt={partner.name}
-                          width={140}
-                          height={70}
-                          className="max-h-24 max-w-[85%] object-contain"
-                        />
-                      ) : (
-                        <div className="text-center">
-                          <span className="font-bold text-base text-slate-800 block">
-                            {partner.shortName}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-          </AnimatedElement>
-        </div>
-      </section>
+      {/* ─── Brand, Grup, Partner & Sertifikat (Single Source of Truth dengan Beranda) ─── */}
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="Asia/Jakarta"
+        messages={{ home: { brands: messages.home.brands } }}
+      >
+        <Brands
+          items={brandItems}
+          groups={homeGroups}
+          partners={homePartners}
+          certificates={publicCertificates}
+          trademarks={trademarkEntries}
+        />
+      </NextIntlClientProvider>
 
       {/* ─── Section 6: Dual CTA Banner ─── */}
       <section className="py-24 px-6 lg:px-16" style={{ backgroundColor: "var(--bg-secondary)" }}>

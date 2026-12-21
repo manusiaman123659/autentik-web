@@ -2,7 +2,7 @@
 
 ## Status
 
-Migration `supabase/migrations/0066_product_translation_foundation.sql` is
+Migration `supabase/migrations_legacy/0066_product_translation_foundation.sql` is
 **APPLIED — manually, as confirmed by the user**. The supplied post-apply audit
 confirms columns/defaults, triggers, all expected constraints/indexes, RLS/public
 policy, SELECT-only client table privileges and guarded RPC grants/settings.
@@ -230,7 +230,7 @@ change tables, policies, triggers, source revision, audit rules or lifecycle.
 ### Manual application and audit
 
 1. Review the **complete SQL file**, including all three full function bodies:
-   `supabase/migrations/0067_product_translation_conflict_sqlstates.sql`.
+   `supabase/migrations_legacy/0067_product_translation_conflict_sqlstates.sql`.
 2. Run that entire file once in the Supabase SQL editor as the normal migration
    owner. If a precondition fails, stop and return the error plus current
    definitions/attributes for review; do not bypass the precondition or edit 0066.

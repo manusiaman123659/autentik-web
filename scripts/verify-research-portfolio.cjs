@@ -162,8 +162,8 @@ async function main() {
   }
   const unsafeImage = await harness({ rows: [fixture({ image_url: 'https://attacker.example/a.png', image_alt: 'Image' })] }).load('@/lib/portfolio-data').listPublishedPortfolios();
   check(unsafeImage.entries[0].image_url === null, 'Public DTO neutralizes unsafe images');
-  const sql = fs.readFileSync(path.join(root, 'supabase/migrations/0065_research_portfolios.sql'), 'utf8');
-  const baseline = fs.readFileSync(path.join(root, 'supabase/migrations/0061_rbac_roles.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0065_research_portfolios.sql'), 'utf8');
+  const baseline = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0061_rbac_roles.sql'), 'utf8');
   const normalize = text => text.replace(/\s/g, '');
   check(normalize(sql.match(/\$baseline\$([\s\S]*?)\$baseline\$/)[1]) === normalize(baseline.match(/CREATE FUNCTION public.can_manage_cms_media[\s\S]*?AS \$\$([\s\S]*?)\$\$/)[1]), 'Preflight matches exact 0061 helper body');
   check(/ENABLE ROW LEVEL SECURITY/.test(sql) && /FOR SELECT TO anon, authenticated USING \(status = 'published'\)/.test(sql), 'Public RLS Published only');

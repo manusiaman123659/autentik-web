@@ -4,9 +4,8 @@ import { isPublicLocale } from "@/i18n/locales";
 import { publicMetadata } from "@/i18n/metadata";
 import Image from "next/image";
 import { Building2, Globe2, Mail, MapPin, Network, Phone, UserRound } from "lucide-react";
-import WhatsAppButton from "@/components/ui/WhatsAppButton";
 import AnimatedElement from "@/components/ui/ScrollAnimations";
-import { getWhatsAppContact, listPublicDistributionEntities } from "@/lib/public-data";
+import { listPublicDistributionEntities } from "@/lib/public-data";
 import type { DistributionEntity } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -81,10 +80,7 @@ async function DistributionCard({
 
 export default async function DistributorsPage() {
   const t = await getTranslations("distribution");
-  const [entities, mikaContact] = await Promise.all([
-    listPublicDistributionEntities(),
-    getWhatsAppContact("mika_distributor_inquiry"),
-  ]);
+  const entities = await listPublicDistributionEntities();
   const groupDistribution = entities.filter((entity) => entity.distributionType === "group_distribution");
   const directory = entities.filter((entity) => entity.distributionType !== "group_distribution");
   const entityNames = new Map(entities.map((entity) => [entity.id, entity.name]));
@@ -155,13 +151,6 @@ export default async function DistributorsPage() {
           </div>
         </section>
       )}
-
-      <section className="bg-[#0B1F3A] px-4 py-16 text-white sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-          <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-[#14B8A6]">{t("cta.eyebrow")}</p><h2 className="mt-3 text-3xl font-bold">{t("cta.title")}</h2><p className="mt-3 max-w-2xl text-slate-300">{t("cta.description")}</p></div>
-          <WhatsAppButton number={mikaContact?.number ?? null} label={t("cta.contact")} message={t("cta.whatsapp")} id="distributor-contact-mika" className="h-12 shrink-0 px-6" />
-        </div>
-      </section>
     </main>
   );
 }

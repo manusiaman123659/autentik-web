@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Save } from "lucide-react";
 import { saveRecruitmentUrl } from "@/lib/actions/recruitment";
-import { inputClass, labelClass, FieldError } from "@/components/admin/ui";
+import { inputClass, labelClass, buttonClass } from "@/components/admin/ui";
+import { useEditorialForm } from "./EditorialForm";
 import { useToast } from "@/components/admin/Toast";
 
 export default function RecruitmentForm({
@@ -18,23 +19,33 @@ export default function RecruitmentForm({
   const [url, setUrl] = useState(initialUrl);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
+  const [formRef, editor] = useEditorialForm({ value: url, busy, errors, labels: { url: "URL pendaftaran" } });
 
   const handleSubmit = async () => {
+    if (submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
     setErrors({});
-    const result = await saveRecruitmentUrl({ url });
-    setBusy(false);
-    if (!result.success) {
-      setErrors(result.errors ?? {});
-      toast("error", result.message);
-      return;
-    }
-    toast("success", result.message);
-    router.refresh();
+    try {
+      const result = await saveRecruitmentUrl({ url });
+      if (!result.success) {
+        setErrors(result.errors ?? {});
+        editor.report(result.message);
+        toast("error", result.message);
+        return;
+      }
+      toast("success", result.message);
+      editor.accept();
+      router.refresh();
+    } catch { editor.report("Penyimpanan tautan belum dapat dikonfirmasi. Draft tetap tersedia."); }
+    finally { submitLock.current = false; setBusy(false); }
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+    <form ref={formRef} noValidate aria-busy={busy} onSubmit={event => { event.preventDefault(); void handleSubmit(); }} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm">
+      {editor.feedback}
+      <fieldset disabled={busy} className="contents">
       <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
         Pengaturan Lamaran
       </h2>
@@ -44,8 +55,9 @@ export default function RecruitmentForm({
       </p>
       <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-start">
         <div>
-          <label className={labelClass}>URL Pendaftaran</label>
+          <label htmlFor={editor.id("url")} className={labelClass}>URL Pendaftaran (opsional)</label>
           <input
+            {...editor.field("url")}
             className={inputClass}
             value={url}
             onChange={(e) => {
@@ -56,18 +68,17 @@ export default function RecruitmentForm({
                 return next;
               });
             }}
-            placeholder="https://recruitment.tekna.id/"
+            placeholder="https://career.mikacares.co.id/"
           />
-          <FieldError message={errors.url} />
+          {editor.error("url")}
           <p className="mt-1 text-xs text-slate-400">
-            Hanya origin HTTPS recruitment.tekna.id yang diperbolehkan. Kosongkan untuk menonaktifkan tautan cadangan; URL API valid tetap digunakan.
+            Hanya origin HTTPS career.mikacares.co.id atau recruitment.tekna.id yang diperbolehkan. Kosongkan untuk menonaktifkan tautan cadangan; URL API valid tetap digunakan.
           </p>
         </div>
         <button
-          type="button"
-          onClick={handleSubmit}
+          type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0EA5A0] text-white text-sm font-semibold hover:bg-[#0C8C87] transition-colors disabled:opacity-60 sm:mt-6"
+          className={buttonClass() + " sm:mt-6"}
         >
           {busy ? (
             <Loader2 size={16} className="animate-spin" />
@@ -77,6 +88,7 @@ export default function RecruitmentForm({
           Simpan
         </button>
       </div>
-    </section>
+      </fieldset>
+    </form>
   );
 }

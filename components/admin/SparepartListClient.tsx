@@ -8,6 +8,7 @@ import { Badge, TableShell, Th, Td, statusTone, formatRupiah } from "@/component
 import ProductLifecycleActions from "@/components/admin/ProductLifecycleActions";
 import { PRODUCT_EMPTY_STATES, type ProductLifecycleFilter } from "@/lib/product-lifecycle";
 import PaginationBar from "@/components/admin/PaginationBar";
+import { useAdminList } from "./AdminListContext";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -20,6 +21,7 @@ export default function SparepartListClient({
   canManageLifecycle?: boolean;
   canRestoreTrashed?: boolean;
 }) {
+  const server = useAdminList();
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("all");
   const [status, setStatus] = useState("all");
@@ -36,6 +38,7 @@ export default function SparepartListClient({
   );
 
   const filtered = useMemo(() => {
+    if (server) return products;
     let list = products.filter((p) => {
       if (lifecycle === "trashed") return p.deleted_at != null && p.trashed_at != null;
       if (lifecycle === "archived") return p.deleted_at != null && p.trashed_at == null;
@@ -58,12 +61,12 @@ export default function SparepartListClient({
       list = list.filter((p) => (p.status === "published") === isPublished);
     }
     return list;
-  }, [products, query, brand, status, lifecycle]);
+  }, [products, query, brand, status, lifecycle, server]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const pageItems = server ? filtered : filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const applyFilter = (patch: { query?: string; brand?: string; status?: string }) => {
     if (patch.query !== undefined) setQuery(patch.query);
@@ -91,96 +94,100 @@ export default function SparepartListClient({
 
   return (
     <div className="min-w-0 space-y-4">
-      <div
-        className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm"
-        aria-label="Status arsip komponen"
-      >
-        <button
-          type="button"
-          aria-pressed={lifecycle === "current"}
-          onClick={() => { setLifecycle("current"); setPage(1); }}
-          className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "current" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+      {!server && (
+        <div
+          className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm"
+          aria-label="Status arsip komponen"
         >
-          Belum diarsipkan <span className="ml-1 opacity-75">{activeCount}</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={lifecycle === "archived"}
-          onClick={() => { setLifecycle("archived"); setPage(1); }}
-          className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "archived" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
-        >
-          Diarsipkan <span className="ml-1 opacity-75">{archivedCount}</span>
-        </button>
-        {canRestoreTrashed && (
           <button
             type="button"
-            aria-pressed={lifecycle === "trashed"}
-            onClick={() => { setLifecycle("trashed"); setPage(1); }}
-            className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "trashed" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+            aria-pressed={lifecycle === "current"}
+            onClick={() => { setLifecycle("current"); setPage(1); }}
+            className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "current" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
           >
-            Sampah <span className="ml-1 opacity-75">{trashedCount}</span>
+            Belum diarsipkan <span className="ml-1 opacity-75">{activeCount}</span>
           </button>
-        )}
-      </div>
-
-      {/* Filter bar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative min-w-0 flex-1 sm:min-w-[180px]">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            aria-label="Cari komponen"
-            value={query}
-            onChange={(e) => applyFilter({ query: e.target.value })}
-            placeholder="Cari nama, slug, merek, kategori, SKU..."
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-9 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors"
-          />
-          {query && (
+          <button
+            type="button"
+            aria-pressed={lifecycle === "archived"}
+            onClick={() => { setLifecycle("archived"); setPage(1); }}
+            className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "archived" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+          >
+            Diarsipkan <span className="ml-1 opacity-75">{archivedCount}</span>
+          </button>
+          {canRestoreTrashed && (
             <button
               type="button"
-              onClick={() => applyFilter({ query: "" })}
-              aria-label="Bersihkan pencarian"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              aria-pressed={lifecycle === "trashed"}
+              onClick={() => { setLifecycle("trashed"); setPage(1); }}
+              className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${lifecycle === "trashed" ? "bg-[#0EA5A0] text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
             >
-              <X size={15} />
+              Sampah <span className="ml-1 opacity-75">{trashedCount}</span>
             </button>
           )}
         </div>
-        <select
-          aria-label="Filter merek komponen"
-          value={brand}
-          onChange={(e) => applyFilter({ brand: e.target.value })}
-          className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors sm:w-48"
-        >
-          <option value="all">Semua Merek</option>
-          {brands.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter status komponen"
-          value={status}
-          onChange={(e) => applyFilter({ status: e.target.value })}
-          className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors sm:w-40"
-        >
-          <option value="all">Semua Status</option>
-          <option value="published">Tayang</option>
-          <option value="draft">Draf</option>
-        </select>
-        {filterActive && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-          >
-            <RotateCcw size={14} />
-            Reset
-          </button>
-        )}
-      </div>
+      )}
 
-      {/* Results */}
+      {/* Filter bar */}
+      {!server && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative min-w-0 flex-1 sm:min-w-[180px]">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              aria-label="Cari komponen"
+              value={query}
+              onChange={(e) => applyFilter({ query: e.target.value })}
+              placeholder="Cari nama, slug, merek, kategori, SKU..."
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-9 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => applyFilter({ query: "" })}
+                aria-label="Bersihkan pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          <select
+            aria-label="Filter merek komponen"
+            value={brand}
+            onChange={(e) => applyFilter({ brand: e.target.value })}
+            className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors sm:w-48"
+          >
+            <option value="all">Semua Merek</option>
+            {brands.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter status komponen"
+            value={status}
+            onChange={(e) => applyFilter({ status: e.target.value })}
+            className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0EA5A0]/50 focus:border-[#0EA5A0] transition-colors sm:w-40"
+          >
+            <option value="all">Semua Status</option>
+            <option value="published">Tayang</option>
+            <option value="draft">Draf</option>
+          </select>
+          {filterActive && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+            >
+              <RotateCcw size={14} />
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Results — disamakan gayanya dengan production Gambar 2 */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-16 text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 mb-4">
@@ -238,7 +245,7 @@ export default function SparepartListClient({
                       <div className="min-w-0">
                         {isActiveRow ? (
                           <Link
-                            href={`/admin/sparepart/${p.id}`}
+                            href={server?.detailHref(p.id) ?? `/admin/sparepart/${p.id}`}
                             className="font-semibold text-slate-900 dark:text-white hover:text-[#0EA5A0] transition-colors block truncate"
                           >
                             {p.name}
@@ -279,7 +286,7 @@ export default function SparepartListClient({
                     <div className="inline-flex items-center justify-end gap-3 whitespace-nowrap">
                       {isActiveRow && (
                         <Link
-                          href={`/admin/sparepart/${p.id}`}
+                          href={server?.detailHref(p.id) ?? `/admin/sparepart/${p.id}`}
                           aria-label={`Edit ${p.name}`}
                           className="inline-flex text-xs font-semibold text-[#0EA5A0] hover:underline"
                         >
@@ -301,10 +308,10 @@ export default function SparepartListClient({
       )}
 
       <PaginationBar
-        totalItems={filtered.length}
-        itemsPerPage={ITEMS_PER_PAGE}
-        page={safePage}
-        onPageChange={setPage}
+        totalItems={server?.total ?? filtered.length}
+        itemsPerPage={server?.pageSize ?? ITEMS_PER_PAGE}
+        page={server?.page ?? safePage}
+        onPageChange={server?.onPageChange ?? setPage}
         noun="komponen"
       />
     </div>

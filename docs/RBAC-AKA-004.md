@@ -50,6 +50,6 @@ Baseline yang ditinjau: dump pre-RBAC mendefinisikan `profiles.updated_at NOT NU
 
 ## Review dan aktivasi
 
-Tinjau penuh `supabase/migrations/0062_staff_access_management.sql` sebelum persetujuan. Penerapan production, pengujian integrasi Auth/cookie aktual, dan pengujian akun staf riil masih menunggu persetujuan. Tidak ada bootstrap, akun/Auth baru, password/reset, penghapusan user, commit, push, atau deploy dalam tahap ini.
+Tinjau penuh `supabase/migrations_legacy/0062_staff_access_management.sql` sebelum persetujuan. Penerapan production, pengujian integrasi Auth/cookie aktual, dan pengujian akun staf riil masih menunggu persetujuan. Tidak ada bootstrap, akun/Auth baru, password/reset, penghapusan user, commit, push, atau deploy dalam tahap ini.
 
 Runtime smoke setelah deployment menggunakan akun test yang disetujui dan minimal dua Super Admin yang usable: (1) self-demote terpisah ke Admin/Staff/Editor saat token perlu refresh, pastikan langsung menuju `/admin` tanpa 404 halaman staf; (2) self-deactivate, pastikan langsung ke `/admin/login` dan akses CMS berikutnya ditolak; (3) verifikasi cleanup/logout failure pasca-commit tetap login-bound dan profile inactive; (4) cari customer aktif, lalu ubah Auth state menjadi banned/deleted melalui operator test yang disetujui sebelum provision, pastikan RPC menolak dan tidak mengubah profile/Auth; (5) ordinary audit tetap berfungsi, direct reserved-event INSERT ditolak, RPC sukses menghasilkan tepat satu reserved audit. Jangan menguji self-deactivate/demote pada satu-satunya Super Admin usable.

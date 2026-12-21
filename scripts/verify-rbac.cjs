@@ -401,7 +401,7 @@ async function main() {
     assert.equal(denied.location, `${expectedOrigin}/auth/login?error=oauth_not_customer`);
     checks++;
   }
-  const migration = fs.readFileSync(path.join(root, 'supabase/migrations/0061_rbac_roles.sql'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'supabase/migrations_legacy/0061_rbac_roles.sql'), 'utf8');
   // Verify newsletter ACL + RLS composition against the actual migration
   // declaration. This is a policy model, NOT execution of migration/live SQL.
   assert.match(migration, /DROP POLICY IF EXISTS subscribers_staff_all ON public\.newsletter_subscribers/);
