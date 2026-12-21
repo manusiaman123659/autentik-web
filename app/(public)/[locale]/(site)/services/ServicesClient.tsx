@@ -3,19 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/i18n/navigation";
-import {
-  Cpu,
-  LayoutDashboard,
-  Settings,
-  Droplets,
-  BarChart2,
-  Headset,
-  ArrowRight,
-  ShieldCheck,
-  Clock,
-  Wrench,
-  ChevronDown,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Headset, Wrench } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import {
   InteractiveCard,
@@ -26,100 +14,47 @@ import {
   StaggerItem,
   TextReveal,
 } from "@/components/ui/motion";
+import { SERVICE_ICON_MAP } from "@/components/services/serviceIcons";
+import {
+  pickLocalizedList,
+  pickLocalizedText,
+  type ServicesCmsBundle,
+} from "@/lib/data/services-cms";
+import type { PublicLocale } from "@/i18n/locales";
 
-const iconMap: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
-  Cpu,
-  LayoutDashboard,
-  Settings,
-  Droplets,
-  BarChart2,
-  Headset,
-  Wrench,
-};
+function splitHeroTitle(fullTitle: string): { heading: string; highlight?: string } {
+  const trimmed = fullTitle.trim();
+  if (trimmed.toLowerCase().endsWith("is yours") && trimmed.length > 8) {
+    return {
+      heading: trimmed.slice(0, trimmed.length - 8).trim(),
+      highlight: trimmed.slice(trimmed.length - 8).trim(),
+    };
+  }
+  return { heading: trimmed };
+}
 
-type HighlightKey = "one" | "two" | "three" | "four";
-
-const serviceDetailsData: {
-  id: string;
-  index: string;
-  category: string;
-  icon: string;
-  highlightKeys: readonly HighlightKey[];
-  hideTarget?: boolean;
-}[] = [
-  {
-    id: "iot-monitoring",
-    index: "01",
-    category: "iot",
-    icon: "Cpu",
-    highlightKeys: ["one", "two", "three", "four"],
-    hideTarget: true,
-  },
-  {
-    id: "lab-engineering",
-    index: "02",
-    category: "lab",
-    icon: "LayoutDashboard",
-    highlightKeys: ["one", "two", "three", "four"],
-  },
-  {
-    id: "calibration",
-    index: "03",
-    category: "maintenance",
-    icon: "Settings",
-    highlightKeys: ["one", "two", "three", "four"],
-  },
-  {
-    id: "water-treatment",
-    index: "04",
-    category: "water",
-    icon: "Droplets",
-    highlightKeys: ["one", "two", "three", "four"],
-  },
-  {
-    id: "platform-integration",
-    index: "05",
-    category: "iot",
-    icon: "BarChart2",
-    highlightKeys: ["one", "two", "three", "four"],
-  },
-  {
-    id: "consulting",
-    index: "06",
-    category: "lab",
-    icon: "Headset",
-    highlightKeys: ["one", "two", "three"],
-    hideTarget: true,
-  },
-];
-
-const heroBadges = [
-  { key: "standards", icon: ShieldCheck },
-  { key: "iot", icon: Cpu },
-  { key: "technicians", icon: Wrench },
-  { key: "support", icon: Clock },
-] as const;
-
-const processSteps = [
-  { step: "01" },
-  { step: "02" },
-  { step: "03" },
-  { step: "04" },
-  { step: "05" },
-];
-
-const faqs = ["system", "warranty", "survey"] as const;
-const categories = ["all", "iot", "lab", "maintenance", "water"] as const;
-
-export default function ServicesClient() {
+export default function ServicesClient({
+  cms,
+  locale,
+}: {
+  cms: ServicesCmsBundle;
+  locale: PublicLocale;
+}) {
   const t = useTranslations("services.ui");
-  const [activeCategory, setActiveCategory] = useState<string>("all");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const filteredServices =
-    activeCategory === "all"
-      ? serviceDetailsData
-      : serviceDetailsData.filter((s) => s.category === activeCategory);
+  const rawHeroTitle = pickLocalizedText(cms.settings.hero_title, locale, "Smart Technology is Yours");
+  const { heading: heroHeading, highlight: heroHighlight } = splitHeroTitle(rawHeroTitle);
+  const heroDescription = pickLocalizedText(cms.settings.hero_description, locale, t("hero.description"));
+  const primaryCtaLabel = pickLocalizedText(cms.settings.primary_cta_label, locale, t("hero.contact"));
+  const secondaryCtaLabel = pickLocalizedText(cms.settings.secondary_cta_label, locale, t("hero.catalogue"));
+
+  const workflowColsClass =
+    cms.workflows.length === 4
+      ? "lg:grid-cols-4"
+      : cms.workflows.length === 3
+        ? "lg:grid-cols-3"
+        : "lg:grid-cols-5";
 
   return (
     <div className="overflow-x-clip">
@@ -146,17 +81,17 @@ export default function ServicesClient() {
             <div className="lg:col-span-7">
               <TextReveal
                 as="h1"
-                text={t("hero.heading")}
-                highlight={t("hero.highlight")}
+                text={heroHeading}
+                highlight={heroHighlight}
                 highlightClassName="text-teal-700 dark:text-teal-300"
-                underlineHighlight
+                underlineHighlight={Boolean(heroHighlight)}
                 immediate
                 stagger={0.055}
                 className="text-4xl sm:text-5xl font-bold text-heading mb-6 leading-tight"
               />
               <Reveal immediate delay={0.22} y={14}>
                 <p className="text-body dark:text-slate-300 text-lg leading-relaxed mb-10 max-w-2xl">
-                  {t("hero.description")}
+                  {heroDescription}
                 </p>
               </Reveal>
               <Reveal immediate delay={0.32} y={14}>
@@ -166,7 +101,7 @@ export default function ServicesClient() {
                     id="services-consult-btn"
                     className="group btn-primary px-7 py-3.5 rounded-xl"
                   >
-                    <span>{t("hero.contact")}</span>
+                    <span>{primaryCtaLabel}</span>
                     <ArrowRight
                       size={18}
                       className="transition-transform duration-200 group-hover:translate-x-1"
@@ -175,10 +110,10 @@ export default function ServicesClient() {
                   </Link>
                   <Link
                     href="#services-list"
-                    id="services-[#services-list]-btn"
+                    id="services-catalogue-btn"
                     className="group btn-secondary px-7 py-3.5 rounded-xl"
                   >
-                    <span>{t("hero.catalogue")}</span>
+                    <span>{secondaryCtaLabel}</span>
                     <ArrowRight
                       size={16}
                       className="transition-transform duration-200 group-hover:translate-x-1"
@@ -196,21 +131,26 @@ export default function ServicesClient() {
               stagger={0.08}
               className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4"
             >
-              {heroBadges.map(({ key, icon: BadgeIcon }) => (
-                <StaggerItem key={key}>
-                  <InteractiveCard className="h-full p-6 rounded-2xl bg-white/75 dark:bg-white/5 border border-base dark:border-white/10 backdrop-blur-md">
-                    <BadgeIcon
-                      size={30}
-                      className="text-[#14B8A6] mb-3 transition-transform duration-300 group-hover:scale-105"
-                      aria-hidden="true"
-                    />
-                    <h4 className="text-heading font-bold text-base mb-1">
-                      {t(`badges.${key}.title`)}
-                    </h4>
-                    <p className="text-sm text-body">{t(`badges.${key}.description`)}</p>
-                  </InteractiveCard>
-                </StaggerItem>
-              ))}
+              {cms.highlights.map((item) => {
+                const BadgeIcon = SERVICE_ICON_MAP[item.icon] ?? Wrench;
+                return (
+                  <StaggerItem key={item.id}>
+                    <InteractiveCard className="h-full p-6 rounded-2xl bg-white/75 dark:bg-white/5 border border-base dark:border-white/10 backdrop-blur-md">
+                      <BadgeIcon
+                        size={30}
+                        className="text-[#14B8A6] mb-3 transition-transform duration-300 group-hover:scale-105"
+                        aria-hidden="true"
+                      />
+                      <h4 className="text-heading font-bold text-base mb-1">
+                        {pickLocalizedText(item.title, locale)}
+                      </h4>
+                      <p className="text-sm text-body">
+                        {pickLocalizedText(item.description, locale)}
+                      </p>
+                    </InteractiveCard>
+                  </StaggerItem>
+                );
+              })}
             </StaggerGroup>
           </div>
         </div>
@@ -236,52 +176,31 @@ export default function ServicesClient() {
             </div>
           </Reveal>
 
-          {/* Minimal Underline Filter Tabs */}
-          <div className="border-b border-base mb-2 overflow-x-auto overflow-y-hidden scrollbar-thin">
-            <div className="flex min-w-max items-center gap-6 sm:gap-8">
-              {categories.map((category) => {
-                const isActive = activeCategory === category;
-                return (
-                  <button
-                    key={category}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setActiveCategory(category)}
-                    className={`relative pb-3.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px ${
-                      isActive
-                        ? "border-[#0EA5A0] text-heading"
-                        : "border-transparent text-body hover:text-heading"
-                    }`}
-                  >
-                    {t(`categories.${category}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Structured Hairline Rows */}
           <StaggerGroup
-            key={activeCategory}
             stagger={0.08}
-            className="divide-y border-b"
+            className="divide-y border-t border-b"
             style={{ borderColor: "var(--border-color)" }}
           >
-            {filteredServices.map((service) => {
-              const IconComponent = iconMap[service.icon] || Wrench;
+            {cms.services.map((service, index) => {
+              const IconComponent = SERVICE_ICON_MAP[service.icon] || Wrench;
+              const title = pickLocalizedText(service.title, locale);
+              const description = pickLocalizedText(service.description, locale);
+              const features = pickLocalizedList(service.features, locale);
+              const ctaText = pickLocalizedText(service.cta_label, locale, t("catalogue.consult"));
+              const numLabel = String(index + 1).padStart(2, "0");
+
               return (
                 <StaggerItem key={service.id}>
-                  <InteractiveCard
-                    className="rounded-xl border border-transparent px-3 sm:px-5 -mx-3 sm:-mx-5 my-1 hover:bg-slate-50/70 dark:hover:bg-white/[0.02] hover:shadow-none"
-                  >
+                  <InteractiveCard className="rounded-xl border border-transparent px-3 sm:px-5 -mx-3 sm:-mx-5 my-1 hover:bg-slate-50/70 dark:hover:bg-white/[0.02] hover:shadow-none">
                     <article
-                      id={service.id}
+                      id={service.slug || service.id}
                       className="py-9 lg:py-11 grid gap-8 lg:grid-cols-[64px_1fr_1.1fr] lg:items-start"
                     >
                       {/* Column 1: Index + Minimal Line Icon */}
                       <div className="flex items-center gap-3 lg:block">
                         <span className="text-xs font-bold tracking-[0.18em] text-[#0D9E98] dark:text-[#14B8A6] block">
-                          {service.index}
+                          {numLabel}
                         </span>
                         <IconComponent
                           size={20}
@@ -289,25 +208,30 @@ export default function ServicesClient() {
                         />
                       </div>
 
-                      {/* Column 2: Service Title, Summary, Target & Quiet Link */}
+                      {/* Column 2: Service Title, Summary, Optional Image & Quiet Link */}
                       <div className="lg:pr-8">
                         <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-heading">
-                          {t(`items.${service.id}.title`)}
+                          {title}
                         </h3>
                         <p className="mt-3 text-sm sm:text-base leading-relaxed text-body">
-                          {t(`items.${service.id}.description`)}
+                          {description}
                         </p>
-                        {!service.hideTarget && t(`items.${service.id}.target`) && (
-                          <p className="mt-4 text-xs leading-relaxed text-muted-custom">
-                            {t(`items.${service.id}.target`)}
-                          </p>
+                        {service.image_url && (
+                          <div className="mt-4 overflow-hidden rounded-xl border border-base bg-slate-50/70 dark:bg-slate-900/50 max-w-sm">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={service.image_url}
+                              alt={title}
+                              className="h-40 w-full object-contain p-2"
+                            />
+                          </div>
                         )}
                         <div className="mt-5">
                           <Link
                             href="/contact"
                             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0D9E98] dark:text-[#2DD4BF] hover:gap-2.5 transition-all"
                           >
-                            {t("catalogue.consult")}
+                            {ctaText}
                             <ArrowRight size={15} />
                           </Link>
                         </div>
@@ -322,16 +246,14 @@ export default function ServicesClient() {
                           {t("catalogue.features")}
                         </p>
                         <StaggerGroup stagger={0.055} className="space-y-2.5">
-                          {service.highlightKeys.map((key) => (
-                            <StaggerItem key={key} y={8}>
+                          {features.map((feat, fIdx) => (
+                            <StaggerItem key={`${service.id}-feat-${fIdx}`} y={8}>
                               <div className="flex items-baseline gap-3 text-sm leading-relaxed">
                                 <span
                                   aria-hidden="true"
                                   className="h-1.5 w-1.5 rounded-full bg-[#0EA5A0] shrink-0 translate-y-[-1px]"
                                 />
-                                <span className="text-heading">
-                                  {t(`items.${service.id}.highlights.${key}`)}
-                                </span>
+                                <span className="text-heading">{feat}</span>
                               </div>
                             </StaggerItem>
                           ))}
@@ -358,12 +280,10 @@ export default function ServicesClient() {
           </Reveal>
 
           <div className="relative mt-12">
-            {/* Progressive horizontal connector on desktop */}
             <ProgressLine
               orientation="horizontal"
               className="hidden lg:block absolute top-10 left-[8%] right-[8%] h-px bg-gradient-to-r from-teal-500/15 via-teal-500/55 to-teal-500/15 pointer-events-none"
             />
-            {/* Progressive vertical connector on mobile */}
             <ProgressLine
               orientation="vertical"
               className="lg:hidden absolute top-6 bottom-6 left-5 w-px bg-gradient-to-b from-teal-500/15 via-teal-500/55 to-teal-500/15 pointer-events-none"
@@ -371,10 +291,10 @@ export default function ServicesClient() {
 
             <StaggerGroup
               stagger={0.09}
-              className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 relative z-10"
+              className={`grid grid-cols-1 md:grid-cols-3 ${workflowColsClass} gap-6 relative z-10`}
             >
-              {processSteps.map((step) => (
-                <StaggerItem key={step.step} className="h-full">
+              {cms.workflows.map((step, idx) => (
+                <StaggerItem key={step.id} className="h-full">
                   <InteractiveCard
                     className="h-full p-6 rounded-2xl border flex flex-col justify-between"
                     style={{
@@ -384,19 +304,19 @@ export default function ServicesClient() {
                   >
                     <div>
                       <span className="text-3xl font-extrabold text-[#0EA5A0]/40 transition-colors duration-300 group-hover:text-[#0EA5A0] mb-3 block">
-                        {step.step}
+                        {String(idx + 1).padStart(2, "0")}
                       </span>
                       <h4
                         className="text-base font-bold mb-2 transition-colors duration-200 group-hover:text-[#0EA5A0]"
                         style={{ color: "var(--text-primary)" }}
                       >
-                        {t(`process.steps.${step.step}.title`)}
+                        {pickLocalizedText(step.title, locale)}
                       </h4>
                       <p
                         className="text-sm leading-relaxed"
                         style={{ color: "var(--text-secondary)" }}
                       >
-                        {t(`process.steps.${step.step}.description`)}
+                        {pickLocalizedText(step.description, locale)}
                       </p>
                     </div>
                   </InteractiveCard>
@@ -419,10 +339,10 @@ export default function ServicesClient() {
           </Reveal>
 
           <StaggerGroup stagger={0.07} className="space-y-4 mt-10">
-            {faqs.map((faq, idx) => {
+            {cms.faqs.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
-                <StaggerItem key={faq}>
+                <StaggerItem key={faq.id}>
                   <div
                     className={`rounded-2xl border overflow-hidden transition-colors duration-200 ${
                       isOpen
@@ -437,12 +357,12 @@ export default function ServicesClient() {
                     <button
                       type="button"
                       aria-expanded={isOpen}
-                      aria-controls={`service-faq-${faq}`}
+                      aria-controls={`service-faq-${faq.id}`}
                       onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                       className="w-full p-6 text-left flex items-center justify-between font-bold text-base gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500/40"
                       style={{ color: "var(--text-primary)" }}
                     >
-                      <span>{t(`faq.items.${faq}.question`)}</span>
+                      <span>{pickLocalizedText(faq.question, locale)}</span>
                       <ChevronDown
                         size={20}
                         className={`shrink-0 transition-transform duration-300 ease-out ${
@@ -451,7 +371,7 @@ export default function ServicesClient() {
                         aria-hidden="true"
                       />
                     </button>
-                    <SmoothAccordion open={isOpen} id={`service-faq-${faq}`}>
+                    <SmoothAccordion open={isOpen} id={`service-faq-${faq.id}`}>
                       <div
                         className="px-6 pb-6 text-sm leading-relaxed border-t pt-4"
                         style={{
@@ -459,7 +379,7 @@ export default function ServicesClient() {
                           color: "var(--text-secondary)",
                         }}
                       >
-                        {t(`faq.items.${faq}.answer`)}
+                        {pickLocalizedText(faq.answer, locale)}
                       </div>
                     </SmoothAccordion>
                   </div>

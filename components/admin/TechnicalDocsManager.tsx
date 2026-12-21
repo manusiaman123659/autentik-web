@@ -5,6 +5,7 @@ import { Loader2, Plus, Trash2, FileText, FileDown, Shield, HardDrive } from "lu
 import { createClient } from "@/utils/supabase/client";
 import { removeStorageObjectAndVerify } from "@/lib/technical-document-media";
 import { inputClass, labelClass, buttonClass } from "@/components/admin/ui";
+import { AdminDropArea } from "@/components/admin/ui/AdminFileDropzone";
 import ConfirmDialog from "./ConfirmDialog";
 import type { DraftResource, DraftResourceBinding } from "@/lib/admin-draft-recovery";
 import { DraftFileDiscardButton } from "./DraftRecoveryNotice";
@@ -298,27 +299,40 @@ export default function TechnicalDocsManager({
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    uploadTargetRef.current = index;
-                    fileInputRef.current?.click();
+                <AdminDropArea
+                  disabled={uploading || saving || readonly}
+                  onDropFiles={(files) => {
+                    if (files[0]) void handleFileUpload(index, files[0]);
                   }}
-                  disabled={uploading}
-                  className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#0EA5A0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-60"
                 >
-                  <div className="flex flex-col items-center justify-center gap-2 py-6 px-4">
-                    {uploading ? (
-                      <Loader2 size={20} className="animate-spin text-[#0EA5A0]" />
-                    ) : (
-                      <FileText size={20} className="text-slate-400" />
-                    )}
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      {uploading ? "Mengunggah..." : "Pilih File"}
-                    </p>
-                    <p className="text-xs text-slate-400">PDF, DOC, STEP, ZIP — maks 50MB</p>
-                  </div>
-                </button>
+                  {(dragging) => (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        uploadTargetRef.current = index;
+                        fileInputRef.current?.click();
+                      }}
+                      disabled={uploading || saving || readonly}
+                      className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <div className="flex flex-col items-center justify-center gap-2 py-6 px-4">
+                        {uploading ? (
+                          <Loader2 size={20} className="animate-spin text-teal-600 dark:text-teal-400" />
+                        ) : (
+                          <FileText size={20} className="text-teal-600 dark:text-teal-400" />
+                        )}
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                          {uploading
+                            ? "Mengunggah..."
+                            : dragging
+                              ? "Lepaskan berkas di sini"
+                              : "Seret & lepas berkas ke sini, atau klik untuk memilih"}
+                        </p>
+                        <p className="text-xs text-slate-400">PDF, DOC, STEP, ZIP — maks. 50 MB</p>
+                      </div>
+                    </button>
+                  )}
+                </AdminDropArea>
               )}
             </div>
 

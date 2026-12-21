@@ -25,6 +25,7 @@ import { upsertTechnicalDocument, deleteTechnicalDocument } from "@/lib/actions/
 import TechnicalDocsManager from "@/components/admin/TechnicalDocsManager";
 import type { TechDocItem, TechnicalDocsRuntime } from "@/components/admin/TechnicalDocsManager";
 import { inputClass, labelClass, FieldError, buttonClass } from "@/components/admin/ui";
+import { AdminDropArea } from "@/components/admin/ui/AdminFileDropzone";
 import { useEditorialForm } from "./EditorialForm";
 import ProductModal from "./ProductModal";
 import { useDraftRecovery } from "./useDraftRecovery";
@@ -1120,42 +1121,62 @@ export default function ProductForm({
                 e.target.value = "";
               }}
             />
-            <button
-              id={editor.id("imageUrl") + "-browse"}
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-[#0EA5A0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
+            <AdminDropArea
+              disabled={uploading || saving}
+              className="overflow-hidden"
+              onDropFiles={(files) => {
+                if (files[0]) void handleFileChange(files[0]);
+              }}
             >
-              {form.imageUrl ? (
-                <div className="relative group">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={form.imageUrl}
-                    alt=""
-                    className="w-full h-52 object-cover"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center gap-2 bg-black/0 text-transparent group-hover:bg-black/40 group-hover:text-white transition-colors font-semibold text-sm">
-                    <Upload size={18} />
-                    Ubah gambar
-                  </span>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center gap-2 py-10 px-4">
-                  {uploading ? (
-                    <Loader2 size={28} className="animate-spin text-[#0EA5A0]" />
+              {(dragging) => (
+                <button
+                  id={editor.id("imageUrl") + "-browse"}
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading || saving}
+                  className="w-full cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
+                >
+                  {form.imageUrl ? (
+                    <div
+                      className="relative group flex h-52 w-full items-center justify-center p-2"
+                      style={{
+                        background:
+                          "repeating-conic-gradient(rgba(148,163,184,0.16) 0% 25%, transparent 0% 50%) 50% / 14px 14px",
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={form.imageUrl}
+                        alt=""
+                        className="max-h-full max-w-full object-contain"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center gap-2 bg-black/0 text-transparent group-hover:bg-black/45 group-hover:text-white transition-colors font-semibold text-sm">
+                        <Upload size={18} />
+                        {dragging ? "Lepaskan untuk mengganti gambar" : "Seret gambar baru atau klik untuk ganti"}
+                      </span>
+                    </div>
                   ) : (
-                    <Upload size={28} className="text-slate-400" />
+                    <div className="flex flex-col items-center justify-center gap-2 py-10 px-4">
+                      {uploading ? (
+                        <Loader2 size={28} className="animate-spin text-teal-600 dark:text-teal-400" />
+                      ) : (
+                        <Upload size={28} className="text-teal-600 dark:text-teal-400" />
+                      )}
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        {uploading
+                          ? "Mengunggah..."
+                          : dragging
+                            ? "Lepaskan gambar di sini"
+                            : "Seret & lepas gambar ke sini, atau klik untuk memilih"}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        PNG, JPG, WEBP — maksimal 5 MB
+                      </p>
+                    </div>
                   )}
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                    {uploading ? "Mengunggah..." : "Pilih & Unggah Gambar"}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    PNG, JPG, WEBP — maksimal 5MB
-                  </p>
-                </div>
+                </button>
               )}
-            </button>
+            </AdminDropArea>
             {form.imageUrl && (
               <button
                 type="button"
@@ -1197,29 +1218,48 @@ export default function ProductForm({
               }}
             />
 
-            {form.gallery.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-                {form.gallery.map((gUrl, idx) => (
-                  <div
-                    key={gUrl + idx}
-                    className="relative group rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden aspect-square bg-slate-50 dark:bg-slate-900"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={gUrl} alt={`Galeri ${idx + 1}`} className="w-full h-full object-cover" />
+            <AdminDropArea
+              disabled={galleryUploading || saving}
+              className="p-3"
+              onDropFiles={(files) => {
+                if (files[0]) void handleGalleryUpload(files[0]);
+              }}
+            >
+              {(dragging) => (
+                <>
+                  {form.gallery.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {form.gallery.map((gUrl, idx) => (
+                        <div
+                          key={gUrl + idx}
+                          className="relative group rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden aspect-square bg-white dark:bg-slate-900"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={gUrl} alt={`Galeri ${idx + 1}`} className="w-full h-full object-contain p-1" />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveGalleryImage(gUrl)}
+                            className="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-700 shadow-md cursor-pointer"
+                            title="Hapus foto ini dari galeri"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => handleRemoveGalleryImage(gUrl)}
-                      className="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-700 shadow-md"
-                      title="Hapus foto ini dari galeri"
+                      disabled={galleryUploading || saving}
+                      onClick={() => galleryInputRef.current?.click()}
+                      className="w-full py-5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
                     >
-                      <Trash2 size={13} />
+                      {dragging ? "Lepaskan foto galeri di sini" : "Seret & lepas foto galeri ke sini, atau klik untuk memilih"}
                     </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 mt-1">Belum ada foto galeri tambahan.</p>
-            )}
+                  )}
+                </>
+              )}
+            </AdminDropArea>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor={editor.id("description")} className={labelClass}>Deskripsi</label>
@@ -1279,24 +1319,37 @@ onChange={(e) => set("description", e.target.value)}
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => brochureInputRef.current?.click()}
-              disabled={brochureUploading}
-              className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-[#0EA5A0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            <AdminDropArea
+              disabled={brochureUploading || saving}
+              onDropFiles={(files) => {
+                if (files[0]) void handleBrochureChange(files[0]);
+              }}
             >
-              <div className="flex flex-col items-center justify-center gap-2 py-8 px-4">
-                {brochureUploading ? (
-                  <Loader2 size={24} className="animate-spin text-[#0EA5A0]" />
-                ) : (
-                  <FileText size={24} className="text-slate-400" />
-                )}
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {brochureUploading ? "Mengunggah..." : "Pilih & Unggah PDF Brosur"}
-                </p>
-                <p className="text-xs text-slate-400">PDF — maksimal 10MB</p>
-              </div>
-            </button>
+              {(dragging) => (
+                <button
+                  type="button"
+                  onClick={() => brochureInputRef.current?.click()}
+                  disabled={brochureUploading || saving}
+                  className="w-full cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <div className="flex flex-col items-center justify-center gap-2 py-8 px-4">
+                    {brochureUploading ? (
+                      <Loader2 size={24} className="animate-spin text-teal-600 dark:text-teal-400" />
+                    ) : (
+                      <FileText size={24} className="text-teal-600 dark:text-teal-400" />
+                    )}
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {brochureUploading
+                        ? "Mengunggah..."
+                        : dragging
+                          ? "Lepaskan PDF brosur di sini"
+                          : "Seret & lepas PDF brosur ke sini, atau klik untuk memilih"}
+                    </p>
+                    <p className="text-xs text-slate-400">PDF — maksimal 10 MB</p>
+                  </div>
+                </button>
+              )}
+            </AdminDropArea>
           )}
           <FieldError message={brochureUploadError || errors.brochureUrl} />
         </section>
@@ -1346,24 +1399,37 @@ onChange={(e) => set("description", e.target.value)}
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => modelInputRef.current?.click()}
-              disabled={modelUploading}
-              className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-[#0EA5A0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            <AdminDropArea
+              disabled={modelUploading || saving}
+              onDropFiles={(files) => {
+                if (files[0]) void handleModelChange(files[0]);
+              }}
             >
-              <div className="flex flex-col items-center justify-center gap-2 py-8 px-4">
-                {modelUploading ? (
-                  <Loader2 size={24} className="animate-spin text-[#0EA5A0]" />
-                ) : (
-                  <Box size={24} className="text-slate-400" />
-                )}
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {modelUploading ? "Mengunggah..." : "Pilih & Unggah Model 3D (.glb)"}
-                </p>
-                <p className="text-xs text-slate-400">GLB — maksimal 25MB</p>
-              </div>
-            </button>
+              {(dragging) => (
+                <button
+                  type="button"
+                  onClick={() => modelInputRef.current?.click()}
+                  disabled={modelUploading || saving}
+                  className="w-full cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <div className="flex flex-col items-center justify-center gap-2 py-8 px-4">
+                    {modelUploading ? (
+                      <Loader2 size={24} className="animate-spin text-teal-600 dark:text-teal-400" />
+                    ) : (
+                      <Box size={24} className="text-teal-600 dark:text-teal-400" />
+                    )}
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {modelUploading
+                        ? "Mengunggah..."
+                        : dragging
+                          ? "Lepaskan berkas .glb di sini"
+                          : "Seret & lepas model 3D (.glb) ke sini, atau klik untuk memilih"}
+                    </p>
+                    <p className="text-xs text-slate-400">GLB — maksimal 25 MB</p>
+                  </div>
+                </button>
+              )}
+            </AdminDropArea>
           )}
           <FieldError message={modelUploadError || errors.model3dUrl} />
         </section>
@@ -2448,22 +2514,35 @@ function PhotoHotspotModal({
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => calloutInputRef.current?.click()}
+              <AdminDropArea
                 disabled={uploading}
-                className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-[#0EA5A0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors py-6 flex flex-col items-center justify-center gap-2"
+                onDropFiles={(files) => {
+                  if (files[0]) void handleCalloutUpload(files[0]);
+                }}
               >
-                {uploading ? (
-                  <Loader2 size={24} className="animate-spin text-[#0EA5A0]" />
-                ) : (
-                  <Upload size={24} className="text-slate-400" />
+                {(dragging) => (
+                  <button
+                    type="button"
+                    onClick={() => calloutInputRef.current?.click()}
+                    disabled={uploading}
+                    className="w-full py-6 flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {uploading ? (
+                      <Loader2 size={24} className="animate-spin text-teal-600 dark:text-teal-400" />
+                    ) : (
+                      <Upload size={24} className="text-teal-600 dark:text-teal-400" />
+                    )}
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {uploading
+                        ? "Mengunggah foto..."
+                        : dragging
+                          ? "Lepaskan foto callout di sini"
+                          : "Seret & lepas foto callout ke sini, atau klik untuk memilih"}
+                    </p>
+                    <p className="text-[10px] text-slate-400">PNG, JPG, WEBP — maksimal 5 MB</p>
+                  </button>
                 )}
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {uploading ? "Mengunggah foto..." : "Pilih & Unggah Foto Detail Callout"}
-                </p>
-                <p className="text-[10px] text-slate-400">PNG, JPG, WEBP — maksimal 5MB</p>
-              </button>
+              </AdminDropArea>
             )}
           </div>
 

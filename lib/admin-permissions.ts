@@ -6,10 +6,10 @@ export type CmsCapability = (typeof CMS_CAPABILITIES)[number];
 
 export const ROLE_LABELS: Record<ApplicationRole, string> = {
   super_admin: "Super Admin",
-  admin: "Admin AKA",
-  staff: "Staff AKA",
-  editor: "Editor AKA",
-  customer: "Customer",
+  admin: "Admin",
+  staff: "Staf",
+  editor: "Editor",
+  customer: "Pelanggan",
 };
 
 const PERMISSIONS: Record<ApplicationRole, readonly CmsCapability[]> = {
@@ -33,7 +33,7 @@ export function isCmsRole(role: unknown): role is CmsRole {
 export const SECTION_CAPABILITIES: Record<string, readonly CmsCapability[]> = {
   orders: ["operations"], sparepart: ["operations"], stok: ["operations"], produk: ["operations"],
   inquiry: ["operations"], lead: ["operations"], rfq: ["operations"],
-  compro: ["content"], kontak: ["content"], merek: ["content"], karir: ["content"], relasi: ["content"], portfolio: ["content"],
+  compro: ["content"], kontak: ["content"], merek: ["content"], karir: ["content"], relasi: ["content"], portfolio: ["content"], layanan: ["content"],
   integrasi: ["content", "shipping", "sensitive"],
   "akses-staff": ["users"], riwayat: ["audit"],
 };

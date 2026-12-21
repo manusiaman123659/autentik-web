@@ -1,18 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
   ExternalLink,
   FileText,
-  Loader2,
   Plus,
-  Save,
   Search,
   Trash2,
-  Upload,
-  X,
 } from "lucide-react";
 import type { CompanyCertificateRow } from "@/lib/admin-data";
 import {
@@ -20,9 +16,16 @@ import {
   Th,
   Td,
   inputClass,
-  labelClass,
   buttonClass,
 } from "@/components/admin/ui";
+import { AdminFileDropzone } from "@/components/admin/ui/AdminFileDropzone";
+import {
+  AdminField,
+  AdminFormModal,
+  AdminInput,
+  AdminSelect,
+  AdminSwitch,
+} from "@/components/admin/ui/AdminFormPrimitives";
 import {
   saveCompanyCertificate,
   deleteCompanyCertificate,
@@ -37,11 +40,9 @@ import { useToast } from "@/components/admin/Toast";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { VisibleToggle, SortCell } from "@/components/admin/RelasiBits";
 import PaginationBar from "@/components/admin/PaginationBar";
-import { createClient } from "@/utils/supabase/client";
 import type { CertificateCategoryKey } from "@/lib/data/certificates";
 
 const ITEMS_PER_PAGE = 10;
-const MAX_PDF_SIZE = 50 * 1024 * 1024;
 
 interface FormState {
   id: string;
@@ -95,17 +96,18 @@ export default function CertificateTab({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [page, setPage] = useState(1);
-  const [categoryFilter, setCategoryFilter] = useState<"all" | CertificateCategoryKey>("all");
+  const [categoryFilter, setCategoryFilter] = useState<
+    "all" | CertificateCategoryKey
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [form, setForm] = useState<FormState | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<CompanyCertificateRow | null>(null);
+  const [pendingDelete, setPendingDelete] =
+    useState<CompanyCertificateRow | null>(null);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<"all" | CertificateCategoryKey, number> = {
@@ -124,7 +126,10 @@ export default function CertificateTab({
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return certificates.filter((row) => {
-      if (categoryFilter !== "all" && normalizeCategory(row.category) !== categoryFilter) {
+      if (
+        categoryFilter !== "all" &&
+        normalizeCategory(row.category) !== categoryFilter
+      ) {
         return false;
       }
       if (!q) return true;
@@ -153,56 +158,10 @@ export default function CertificateTab({
     });
   };
 
-  const handlePdfUpload = async (file: File | undefined) => {
-    if (!file || busy || uploading) return;
-    setUploadError("");
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      setUploadError("File harus berformat PDF (.pdf).");
-      return;
-    }
-    if (file.size > MAX_PDF_SIZE) {
-      setUploadError("Ukuran file PDF maksimal 50 MB.");
-      return;
-    }
-    setUploading(true);
-    try {
-      const supabase = createClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) {
-        setUploadError("Sesi Anda telah berakhir. Silakan masuk kembali.");
-        return;
-      }
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").toLowerCase();
-      const storagePath = `certificates/${Date.now()}-${safeName}`;
-      const { error } = await supabase.storage.from("media").upload(storagePath, file, {
-        contentType: "application/pdf",
-        upsert: false,
-      });
-      if (error) {
-        if (error.message.toLowerCase().includes("row-level security")) {
-          setUploadError(
-            "Akun belum memiliki izin unggah ke folder certificates/. Jalankan migrasi SQL terbaru terlebih dahulu."
-          );
-        } else {
-          setUploadError(`Gagal mengunggah PDF: ${error.message}`);
-        }
-        return;
-      }
-      const { data } = supabase.storage.from("media").getPublicUrl(storagePath);
-      if (!data.publicUrl) {
-        setUploadError("URL file PDF tidak dapat dibuat. Coba lagi.");
-        return;
-      }
-      setField("fileUrl", data.publicUrl);
-      toast("success", "File PDF berhasil diunggah.");
-    } catch {
-      setUploadError("Terjadi kesalahan saat mengunggah PDF.");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+  const closeModal = () => {
+    if (busy || uploading) return;
+    setForm(null);
+    setErrors({});
   };
 
   const handleSubmit = async () => {
@@ -218,7 +177,6 @@ export default function CertificateTab({
       }
       toast("success", result.message);
       setForm(null);
-      setUploadError("");
       router.refresh();
     } catch {
       toast("error", "Gagal menyimpan sertifikat. Coba lagi.");
@@ -283,7 +241,7 @@ export default function CertificateTab({
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Cari judul, nomor, atau brand..."
+            placeholder="Cari judul, nomor, atau merek..."
             aria-label="Cari sertifikat"
             className={`${inputClass} pl-9`}
           />
@@ -293,7 +251,6 @@ export default function CertificateTab({
           onClick={() => {
             setForm({ ...emptyForm });
             setErrors({});
-            setUploadError("");
           }}
           className={buttonClass()}
         >
@@ -349,50 +306,47 @@ export default function CertificateTab({
         })}
       </div>
 
-      {/* Create / Edit Form */}
-      {form && (
-        <div
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm"
-          aria-busy={busy || uploading}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {isEdit ? "Edit Sertifikat" : "Tambah Sertifikat"}
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setForm(null);
-                setErrors({});
-                setUploadError("");
-              }}
-              aria-label="Tutup form"
-              className={buttonClass("quiet")}
-            >
-              <X size={18} />
-            </button>
-          </div>
-
+      {/* Create / Edit Modal */}
+      <AdminFormModal
+        open={Boolean(form)}
+        title={isEdit ? "Edit Sertifikat" : "Tambah Sertifikat"}
+        description="Kelola dokumen PDF sertifikat resmi yang tampil di Beranda dan halaman Profil Perusahaan."
+        onClose={closeModal}
+        onSubmit={handleSubmit}
+        submitLabel={isEdit ? "Simpan Perubahan" : "Tambah Sertifikat"}
+        busy={busy || uploading}
+      >
+        {form && (
           <fieldset disabled={busy} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className={labelClass}>Judul Sertifikat *</label>
-                <input
-                  className={inputClass}
+              <AdminField
+                id="cert-title"
+                label="Judul Sertifikat"
+                required
+                error={errors.title}
+              >
+                <AdminInput
+                  id="cert-title"
                   value={form.title}
                   onChange={(e) => setField("title", e.target.value)}
                   placeholder="Data Logger TALPHA TC-01"
                 />
-                {errors.title && <p className="mt-1 text-xs text-red-500">{errors.title}</p>}
-              </div>
+              </AdminField>
 
-              <div>
-                <label className={labelClass}>Kategori *</label>
-                <select
-                  className={inputClass}
+              <AdminField
+                id="cert-category"
+                label="Kategori"
+                required
+                error={errors.category}
+              >
+                <AdminSelect
+                  id="cert-category"
                   value={form.category}
                   onChange={(e) =>
-                    setField("category", e.target.value as CertificateCategoryKey)
+                    setField(
+                      "category",
+                      e.target.value as CertificateCategoryKey,
+                    )
                   }
                 >
                   {certificateCategories.map((cat) => (
@@ -400,36 +354,35 @@ export default function CertificateTab({
                       {CERTIFICATE_CATEGORY_LABELS[cat]}
                     </option>
                   ))}
-                </select>
-                {errors.category && (
-                  <p className="mt-1 text-xs text-red-500">{errors.category}</p>
-                )}
-              </div>
+                </AdminSelect>
+              </AdminField>
 
-              <div>
-                <label className={labelClass}>Nomor Sertifikat / Keterangan</label>
-                <input
-                  className={inputClass}
+              <AdminField
+                id="cert-number"
+                label="Nomor Sertifikat / Keterangan"
+              >
+                <AdminInput
+                  id="cert-number"
                   value={form.certificateNumber}
-                  onChange={(e) => setField("certificateNumber", e.target.value)}
+                  onChange={(e) =>
+                    setField("certificateNumber", e.target.value)
+                  }
                   placeholder="No. 109/SJ-IND.8/TKDN/IK/07/2026"
                 />
-              </div>
+              </AdminField>
 
-              <div>
-                <label className={labelClass}>Badge Ringkas (opsional)</label>
-                <input
-                  className={inputClass}
+              <AdminField id="cert-badge" label="Badge Ringkas (opsional)">
+                <AdminInput
+                  id="cert-badge"
                   value={form.badge}
                   onChange={(e) => setField("badge", e.target.value)}
                   placeholder="TKDN 41,08% / Kelas 9 / IP65"
                 />
-              </div>
+              </AdminField>
 
-              <div>
-                <label className={labelClass}>Tautkan ke Brand (opsional)</label>
-                <select
-                  className={inputClass}
+              <AdminField id="cert-brand" label="Tautkan ke Merek (opsional)">
+                <AdminSelect
+                  id="cert-brand"
                   value={form.brandSlug}
                   onChange={(e) => setField("brandSlug", e.target.value)}
                 >
@@ -438,116 +391,48 @@ export default function CertificateTab({
                       {opt.label}
                     </option>
                   ))}
-                </select>
-              </div>
+                </AdminSelect>
+              </AdminField>
 
-              <div>
-                <label className={labelClass}>Urutan Tampilan</label>
-                <input
+              <AdminField id="cert-sort" label="Urutan Tampilan">
+                <AdminInput
+                  id="cert-sort"
                   type="number"
                   min={0}
                   max={9999}
-                  className={inputClass}
                   value={form.sortOrder}
-                  onChange={(e) => setField("sortOrder", Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    setField("sortOrder", Number(e.target.value) || 0)
+                  }
                 />
-              </div>
+              </AdminField>
             </div>
 
-            {/* PDF Upload + URL Field */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  File PDF Sertifikat * (Unggah PDF maks. 50 MB atau tempel URL)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="hidden"
-                    onChange={(e) => handlePdfUpload(e.target.files?.[0])}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={buttonClass("secondary")}
-                  >
-                    {uploading ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Upload size={14} />
-                    )}
-                    {uploading ? "Mengunggah..." : "Unggah PDF"}
-                  </button>
-                  {form.fileUrl && (
-                    <a
-                      href={form.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonClass("quiet")}
-                    >
-                      <ExternalLink size={14} />
-                      Preview
-                    </a>
-                  )}
-                </div>
-              </div>
+            <AdminFileDropzone
+              id="cert-file"
+              label="File PDF Sertifikat"
+              required
+              kind="pdf"
+              pathPrefix="certificates"
+              maxSizeMB={50}
+              value={form.fileUrl}
+              disabled={busy}
+              allowUrlFallback
+              error={errors.fileUrl}
+              onUploadingChange={setUploading}
+              onChange={(url) => setField("fileUrl", url)}
+            />
 
-              <input
-                className={inputClass}
-                value={form.fileUrl}
-                onChange={(e) => setField("fileUrl", e.target.value)}
-                placeholder="/documents/certificates/... atau https://..."
-              />
-              {uploadError && <p className="text-xs text-red-500">{uploadError}</p>}
-              {errors.fileUrl && <p className="text-xs text-red-500">{errors.fileUrl}</p>}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isVisible}
-                  onChange={(e) => setField("isVisible", e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#0EA5A0]"
-                />
-                <span className="text-sm text-slate-700 dark:text-slate-300">
-                  Tampil di publik
-                </span>
-              </label>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm(null);
-                    setErrors({});
-                    setUploadError("");
-                  }}
-                  className={buttonClass("secondary")}
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={busy || uploading}
-                  className={buttonClass()}
-                >
-                  {busy ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <Save size={15} />
-                  )}
-                  {isEdit ? "Simpan Perubahan" : "Tambah"}
-                </button>
-              </div>
-            </div>
+            <AdminSwitch
+              checked={form.isVisible}
+              onChange={(checked) => setField("isVisible", checked)}
+              label="Tampil di publik"
+              description="Jika nonaktif, sertifikat hanya terlihat di panel admin."
+              disabled={busy}
+            />
           </fieldset>
-        </div>
-      )}
+        )}
+      </AdminFormModal>
 
       {/* Certificate Table */}
       {certificates.length === 0 ? (
@@ -559,13 +444,15 @@ export default function CertificateTab({
             Belum ada sertifikat di database
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-            Jalankan migrasi SQL terbaru atau tambahkan sertifikat PDF baru di sini.
+            Jalankan migrasi SQL terbaru atau tambahkan sertifikat PDF baru di
+            sini.
           </p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-10 text-center">
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">
-            Tidak ada sertifikat yang cocok dengan filter atau pencarian saat ini.
+            Tidak ada sertifikat yang cocok dengan filter atau pencarian saat
+            ini.
           </p>
           <button
             type="button"
@@ -585,7 +472,7 @@ export default function CertificateTab({
             <tr>
               <Th>Sertifikat</Th>
               <Th>Kategori</Th>
-              <Th>Brand</Th>
+              <Th>Merek</Th>
               <Th>Tampil</Th>
               <Th>Urutan</Th>
               <Th className="text-right">Aksi</Th>
@@ -631,7 +518,11 @@ export default function CertificateTab({
                 </Td>
                 <Td>
                   <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {CERTIFICATE_CATEGORY_LABELS[normalizeCategory(row.category)]}
+                    {
+                      CERTIFICATE_CATEGORY_LABELS[
+                        normalizeCategory(row.category)
+                      ]
+                    }
                   </span>
                 </Td>
                 <Td>
@@ -659,7 +550,6 @@ export default function CertificateTab({
                     onClick={() => {
                       setForm(toFormState(row));
                       setErrors({});
-                      setUploadError("");
                     }}
                     className="inline-flex mr-3 text-xs font-semibold text-[#0EA5A0] hover:underline cursor-pointer"
                   >
