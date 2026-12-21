@@ -19,6 +19,7 @@ import HoneypotField from "@/components/ui/HoneypotField";
 import { withHoneypotPayload } from "@/lib/anti-spam";
 import type { PublicContactChannel } from "@/lib/communication";
 import type { PublicCompanyOffice, PublicContactPageContent } from "@/lib/contact-page-content";
+import { DIRECT_SUPPORT_CONTACTS } from "@/lib/constants/direct-support-contacts";
 
 
 const industryOptions = [
@@ -33,19 +34,119 @@ const industryOptions = [
   { value: "Lainnya", key: "other" },
 ];
 
+function sanitizeHeroDescription(value: string): string {
+  return value
+    .replace(/spesialis teknis kami/gi, "tim kami")
+    .replace(/spesialis teknis/gi, "tim kami")
+    .replace(/our technical specialists/gi, "our team")
+    .replace(/technical specialists/gi, "our team")
+    .replace(/技术专家/g, "我们的团队");
+}
+
+const LEGACY_INTERNAL_CONTACT_NAMES = /^(admin\s+aka|ppic\s+aka|aka|admin\s+mika|mika)$/i;
+
+function normalizeDigits(value: string | null | undefined): string {
+  return (value ?? "").replace(/\D/g, "");
+}
+
+function classifyDivisionBucket(division: string): "marketing" | "technical" | null {
+  const normalized = division.trim().toLowerCase();
+  if (!normalized) return null;
+  if (/(marketing|pemasaran|市场)/i.test(normalized)) return "marketing";
+  if (/(kebutuhan\s+teknis|technical|teknis|技术)/i.test(normalized)) return "technical";
+  return null;
+}
+
+function resolvePrimaryContactName(rawLabel: string | null | undefined, fallbackName: string): string {
+  const trimmed = (rawLabel ?? "").trim();
+  if (!trimmed || LEGACY_INTERNAL_CONTACT_NAMES.test(trimmed)) return fallbackName;
+  return trimmed;
+}
+
 export default function ContactClient({
-  ppicAkaNumber,
+  ppicAkaNumber = null,
+  ppicAkaLabel = null,
   additionalContacts = [],
   office = null,
   content = {},
 }: {
-  ppicAkaNumber: string | null;
+  ppicAkaNumber?: string | null;
+  ppicAkaLabel?: string | null;
   additionalContacts?: PublicContactChannel[];
   office?: PublicCompanyOffice | null;
   content?: PublicContactPageContent;
 }) {
   const t = useTranslations("contact.ui");
   const copy = (key: string, fallback: string) => content[key] || fallback;
+  const heroDescription = sanitizeHeroDescription(copy("hero.description", t("hero.description")));
+
+  const primaryFallback = DIRECT_SUPPORT_CONTACTS[0];
+  const primaryName = resolvePrimaryContactName(ppicAkaLabel, primaryFallback.name);
+  const primaryNumber = normalizeDigits(ppicAkaNumber) || primaryFallback.whatsappNumber;
+
+  const localizeDivision = (division: string): string => {
+    const bucket = classifyDivisionBucket(division);
+    if (bucket === "marketing") return t("support.marketingCategory");
+    if (bucket === "technical") return t("support.technicalCategory");
+    return division.trim();
+  };
+
+  const resolveAdditionalMessage = (division: string, name: string): string | undefined => {
+    const bucket = classifyDivisionBucket(division);
+    if (bucket === "marketing") return t("support.marketingMessage", { name });
+    if (bucket === "technical") return t("support.technicalMessage", { name });
+    return undefined;
+  };
+
+  // Deduplicate additional contacts from /admin/kontak by normalized number (and skip primary number)
+  const seenNumbers = new Set<string>([primaryNumber]);
+  const coveredBuckets = new Set<string>();
+  const coveredNames = new Set<string>([primaryName.toLowerCase()]);
+
+  const resolvedDirectSupport: { id: string; number: string; label: string; message?: string }[] = [
+    {
+      id: "ppicAka",
+      number: primaryNumber,
+      label: `${t("support.componentsCategory")} · ${primaryName}`,
+      message: t("support.componentsMessage", { name: primaryName }),
+    },
+  ];
+
+  for (const contact of additionalContacts) {
+    const digits = normalizeDigits(contact.number);
+    if (!digits || seenNumbers.has(digits)) continue;
+    seenNumbers.add(digits);
+
+    const bucket = classifyDivisionBucket(contact.division);
+    if (bucket) coveredBuckets.add(bucket);
+    const cleanName = contact.label.trim();
+    if (cleanName) coveredNames.add(cleanName.toLowerCase());
+
+    const localizedDivision = localizeDivision(contact.division);
+    resolvedDirectSupport.push({
+      id: contact.id,
+      number: digits,
+      label: localizedDivision ? `${localizedDivision} · ${cleanName}` : cleanName,
+      message: resolveAdditionalMessage(contact.division, cleanName),
+    });
+  }
+
+  // Fallback only for missing default additional channels (marketing / technical) until configured in /admin/kontak
+  for (const fallback of DIRECT_SUPPORT_CONTACTS.slice(1)) {
+    const isCovered =
+      seenNumbers.has(fallback.whatsappNumber) ||
+      coveredBuckets.has(fallback.id) ||
+      coveredNames.has(fallback.name.toLowerCase());
+    if (isCovered) continue;
+
+    seenNumbers.add(fallback.whatsappNumber);
+    resolvedDirectSupport.push({
+      id: `fallback-${fallback.id}`,
+      number: fallback.whatsappNumber,
+      label: `${t(`support.${fallback.categoryKey}`)} · ${fallback.name}`,
+      message: t(`support.${fallback.messageKey}`, { name: fallback.name }),
+    });
+  }
   const validation = { fullName: t("validation.fullName"), email: t("validation.email"), company: t("validation.company"), industry: t("validation.industry"), message: t("validation.message") };
   const [submitStatus, setSubmitStatus] = useState<
     "idle" | "loading" | "success" | "error"
@@ -91,7 +192,7 @@ export default function ContactClient({
               {copy("hero.title", t("hero.title"))}
             </h1>
             <p className="text-lg leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>
-              {copy("hero.description", t("hero.description"))}
+              {heroDescription}
             </p>
           </AnimatedElement>
         </div>
@@ -320,21 +421,15 @@ export default function ContactClient({
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {copy("support.description", t("support.description"))}
                   </p>
-                  <div className="flex flex-col items-start gap-2">
-                    {ppicAkaNumber && (
-                      <WhatsAppButton
-                        number={ppicAkaNumber}
-                        label={t("support.components")}
-                        message={t("support.componentsMessage")}
-                        variant="link"
-                      />
-                    )}
-                    {additionalContacts.map((contact) => (
+                  <div className="flex flex-col items-start gap-2.5">
+                    {resolvedDirectSupport.map((contact) => (
                       <WhatsAppButton
                         key={contact.id}
                         number={contact.number}
-                        label={contact.division ? `${contact.label} · ${contact.division}` : contact.label}
+                        label={contact.label}
+                        message={contact.message}
                         variant="link"
+                        className="text-sm leading-snug text-left break-words"
                       />
                     ))}
                   </div>

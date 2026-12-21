@@ -40,7 +40,10 @@ export async function saveCompanyContactSettings(
       if (result.error?.code === "P0409" || result.error?.code === "40001") return conflict;
       if (result.error?.code === "42501") return { success: false, message: "Anda tidak memiliki izin untuk mengubah kontak privat." };
       if (result.error?.code === "22023") return { success: false, message: "Periksa data kontak. Nomor nonaktif/arsip tidak boleh masih dipublikasikan kontak aktif lain; kontak sistem dan arsip tidak dapat dihapus/diaktifkan otomatis." };
-      if (result.error) return { success: false, message: "Penyimpanan belum dapat dikonfirmasi. Draft tetap tersedia; muat ulang data privat untuk memeriksa status. Tidak ada fallback writer lama." };
+      if (result.error) {
+        console.error("[companyContact] save_company_whatsapp_contacts_v2 error:", result.error.code, result.error.message);
+        return { success: false, message: "Penyimpanan belum dapat dikonfirmasi. Draft tetap tersedia; muat ulang data privat untuk memeriksa status. Tidak ada fallback writer lama." };
+      }
       const saved = result.data as { updatedAt?: unknown; contractVersion?: unknown } | null;
       if (!saved || typeof saved.updatedAt !== "string" || saved.contractVersion !== 2) return { success: false, message: "Respons versi privat belum dapat dikonfirmasi. Muat ulang tanpa mengulangi perubahan secara otomatis." };
       try { revalidatePath("/admin/kontak"); revalidatePath("/", "layout"); } catch { return { success: true, updatedAt: saved.updatedAt, message: "Kontak tersimpan atomik. Muat ulang CMS untuk menyegarkan tampilan." }; }

@@ -5,7 +5,7 @@
   },
   "ui": {
     "hero": {
-      "eyebrow": "AKA Careers — Mika Career",
+      "eyebrow": "Autentik Career",
       "title": "Build Your Future With Us",
       "description": "Explore career opportunities in instrumentation technology, IoT, software engineering, and technical sales. We invite dedicated talent to grow with us.",
       "positions": "Open Positions",
@@ -17,7 +17,7 @@
       "title": "Why Build Your Career Here?",
       "description": "We believe innovation grows through healthy collaboration, recognition of contributions, and room for everyone to develop.",
       "innovationTitle": "Innovation Without Limits",
-      "innovationDescription": "Work directly with modern technologies: IoT, Next.js, industrial sensors, and high-precision data analytics.",
+      "innovationDescription": "Work directly with modern technologies: IoT, industrial sensors, and high-precision data analytics.",
       "teamTitle": "A Collaborative Team",
       "teamDescription": "A supportive work environment, open communication without rigid bureaucracy, and encouragement to progress together.",
       "careerTitle": "A Clear Career Path",
@@ -33,7 +33,7 @@
     },
     "filter": {
       "search": "Search job openings",
-      "placeholder": "Search job titles, skills (Next.js, IoT, Sales), or keywords...",
+      "placeholder": "Search job titles, skills (IoT, Instrumentation, Sales), or keywords...",
       "clear": "Clear search",
       "department": "Department",
       "departmentLabel": "Filter by department",
@@ -62,7 +62,7 @@
       "apply": "Send an Open Application",
       "contact": "Contact the Recruitment Team"
     },
-    "card": { "salaryFallback": "Salary Negotiable", "deadline": "Deadline: {date}", "quota": "Openings:", "detail": "Details & Apply" },
+    "card": { "deadline": "Deadline: {date}", "quota": "Openings:", "detail": "Details & Apply" },
     "pagination": {
       "summary": "Showing page <current>{page}</current> of <total>{pages}</total> ({count} positions in total)",
       "previous": "Previous",

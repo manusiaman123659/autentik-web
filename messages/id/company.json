@@ -6,7 +6,7 @@
     "defaultOgDescription": "PT Autentik Karya Analitika — Solusi penyedia produk industri dengan teknologi IoT. Mempercayakan produksi lokal berjaya di negeri sendiri."
   },
   "about": {
-    "heading": "Membangun Solusi Cerdas", "highlight": "& Otomasi Berkelanjutan",
+    "heading": "Smart Technology", "highlight": "is Yours",
     "introduction": "PT Autentik Karya Analitika adalah perusahaan teknologi pintar yang berkomitmen memberikan solusi otomasi dan IoT industri terintegrasi untuk laboratorium, manufaktur, dan lingkungan kerja di seluruh Indonesia.",
     "visionTitle": "Visi", "vision": "Menjadi perusahaan yang unggul di bidang penerapan teknologi pintar untuk akses kehidupan yang lebih baik.", "missionTitle": "Misi",
     "mission": {
@@ -29,14 +29,12 @@
       "products": "Memberikan <strong>produk dan layanan yang berkualitas prima</strong>",
       "improvement": "Meninjau sasaran mutu dan kebijakan mutu secara berkala demi terlaksananya <strong>peningkatan berkelanjutan</strong>",
       "management": "Menerapkan Sistem Manajemen Mutu <strong>ISO 9001:2015</strong> secara konsisten",
-      "quote": "“Direktur beserta seluruh staf bertekad untuk terus bekerjasama dalam mewujudkan kebijakan mutu ini.”"
+      "quote": "“Direktur beserta seluruh staf bertekad untuk terus bekerja sama dalam mewujudkan kebijakan mutu ini.”"
     }
   },
   "profile": { "badge": "Profil Perusahaan", "title": "Profil Perusahaan & Dokumen Resmi", "description": "Jelajahi profil perusahaan kami untuk mengetahui lebih dalam tentang visi, misi, produk, dan layanan yang kami tawarkan.", "format": "Format Dokumen Interaktif", "pdfAvailable": "Tersedia dalam PDF", "pages": "{count} Halaman", "research": "Riset & Kemitraan" },
   "team": { "title": "Tim Kami", "description": "Para profesional yang berdedikasi di balik inovasi dan pelayanan PT Autentik Karya Analitika.", "previous": "Sebelumnya", "next": "Selanjutnya" },
-  "groups": { "title": "Grup Kami", "description": "Perusahaan afiliasi yang menjadi bagian integral dari ekosistem Autentik." },
-  "partners": { "title": "Partner Kami", "description": "Kolaborasi strategis dengan berbagai pimpinan teknologi & institusi pendidikan." },
-  "industryCta": { "title": "Kolaborasi Industri & Pengadaan", "description": "Diskusikan kebutuhan instrumen laboratorium, furnitur, kalibrasi, dan solusi teknis terintegrasi dengan tim ahli kami.", "sales": "Hubungi Tim Sales", "products": "Katalog Produk" },
-  "careerCta": { "title": "Program Karir & Magang", "description": "Bergabung bersama tim kami dalam mengembangkan teknologi IoT dan otomasi industri.", "view": "Lihat Posisi Tersedia" },
+  "industryCta": { "title": "Kolaborasi Industri & Pengadaan", "description": "Diskusikan kebutuhan instrumen laboratorium, furnitur, kalibrasi, dan solusi teknis terintegrasi dengan tim ahli kami.", "sales": "Hubungi Tim Pemasaran", "products": "Katalog Produk" },
+  "careerCta": { "title": "Program Karier & Magang", "description": "Bergabung bersama tim kami dalam mengembangkan teknologi IoT dan otomasi industri.", "view": "Lihat Posisi Tersedia" },
   "footer": { "description": "Penyedia teknologi industri dengan dukungan integrasi IoT pintar.", "location": "Semarang, Jawa Tengah, Indonesia", "rights": "Seluruh hak dilindungi.", "email": "Email" }
 }

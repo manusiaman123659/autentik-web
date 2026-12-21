@@ -356,14 +356,14 @@ export default function FaqWidget() {
               <WhatsAppButton
                 number={waState === "ready" ? waContacts.ppicAka?.number ?? null : null}
                 label="Tanya Komponen"
-                message="Halo Admin AKA, saya ingin bertanya mengenai komponen atau pesanan Marketplace Komponen."
+                message="Halo Tim PT Autentik Karya Analitika, saya ingin bertanya mengenai komponen atau pesanan."
                 variant="button"
                 className="w-full px-2 py-2 rounded-lg text-xs"
               />
               <WhatsAppButton
                 number={waState === "ready" ? waContacts.mikaSales?.number ?? null : null}
                 label="Sales & Custom"
-                message="Halo Admin MIKA, saya ingin bertanya mengenai produk, sparepart, custom, atau distribusi."
+                message="Halo Tim PT Autentik Karya Analitika, saya ingin bertanya mengenai produk, layanan kustom, atau distribusi."
                 variant="button"
                 className="w-full px-2 py-2 rounded-lg text-xs"
               />

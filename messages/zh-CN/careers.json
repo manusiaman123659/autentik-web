@@ -5,7 +5,7 @@
   },
   "ui": {
     "hero": {
-      "eyebrow": "AKA 招聘 — Mika Career",
+      "eyebrow": "Autentik Career",
       "title": "与我们共创职业未来",
       "description": "探索仪器仪表技术、物联网、软件工程和技术销售领域的职业机会。我们欢迎敬业的人才与我们共同成长。",
       "positions": "在招职位",
@@ -17,7 +17,7 @@
       "title": "为什么选择在这里发展？",
       "description": "我们相信，创新源于良好的协作、对贡献的认可，以及每个人都能成长的空间。",
       "innovationTitle": "创新无界",
-      "innovationDescription": "直接参与物联网、Next.js、工业传感器和高精度数据分析等现代技术。",
+      "innovationDescription": "直接参与物联网、工业传感器和高精度数据分析等现代技术。",
       "teamTitle": "协作团队",
       "teamDescription": "互相支持的工作环境、开放而不拘于僵化层级的沟通，以及共同进步的动力。",
       "careerTitle": "清晰的职业发展路径",
@@ -33,7 +33,7 @@
     },
     "filter": {
       "search": "搜索招聘职位",
-      "placeholder": "搜索职位、技能（Next.js、IoT、销售）或关键词...",
+      "placeholder": "搜索职位、技能（IoT、仪器仪表、销售）或关键词...",
       "clear": "清除搜索",
       "department": "部门",
       "departmentLabel": "按部门筛选",
@@ -62,7 +62,7 @@
       "apply": "提交开放申请",
       "contact": "联系招聘团队"
     },
-    "card": { "salaryFallback": "薪资面议", "deadline": "截止日期：{date}", "quota": "招聘名额：", "detail": "详情与申请" },
+    "card": { "deadline": "截止日期：{date}", "quota": "招聘名额：", "detail": "详情与申请" },
     "pagination": {
       "summary": "第 <current>{page}</current> 页，共 <total>{pages}</total> 页（共 {count} 个职位）",
       "previous": "上一页",

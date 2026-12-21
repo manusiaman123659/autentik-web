@@ -22,6 +22,7 @@ export default async function ContactPage() {
     {/* MIKA is intentionally not listed here; keep it active in CMS so its CTA routing keeps working. */}
     <ContactClient
       ppicAkaNumber={settings.channels.ppicAka?.number ?? null}
+      ppicAkaLabel={settings.channels.ppicAka?.label ?? null}
       additionalContacts={settings.channels.additional}
       office={settings.office}
       content={settings.content}
