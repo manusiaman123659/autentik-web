@@ -181,12 +181,12 @@ export default function Hero({ slides }: { slides: HeroSlideResolved[] }) {
                       background: "linear-gradient(180deg, #0B1F3A 0%, #0E2A4D 100%)",
                     }}
                   >
-                    <h2 className="text-base sm:text-lg font-bold tracking-wider text-white leading-snug line-clamp-1">
+                    <h2 className="text-xl sm:text-2xl font-bold tracking-wide text-white leading-tight line-clamp-1">
                       {slide.isCompanyFallback
                         ? slide.productName
                         : (slide.badge || slide.productName).toUpperCase()}
                     </h2>
-                    <div className="mt-2.5 flex justify-center">
+                    <div className="mt-3 flex justify-center">
                       <Link
                         href={targetHref}
                         tabIndex={isCenter ? 0 : -1}
