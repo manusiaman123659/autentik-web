@@ -284,12 +284,9 @@ export default function Brands({
         {activeTab === "brands" && items.length > 0 && (
           <div
             role="tabpanel"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 rounded-xl border overflow-hidden"
-            style={{
-              backgroundColor: "var(--bg-card)",
-              borderColor: "var(--border-color)",
-            }}
+            className="rounded-xl border border-slate-200/90 dark:border-white/[0.12] bg-white dark:bg-white/[0.02] overflow-hidden"
           >
+            <div className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
             {items.map((brand) => {
               const logoSrc = resolveAdminBrandLogo(brand, theme);
               const logoKey = `${brand.id}:${logoSrc}`;
@@ -300,8 +297,7 @@ export default function Brands({
                   type="button"
                   onClick={() => setSelectedBrand(brand)}
                   aria-label={t("view", { name: brand.name })}
-                  className="group flex min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r px-5 transition-all duration-200 hover:bg-[#0EA5A0]/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0EA5A0]"
-                  style={{ borderColor: "var(--border-subtle)" }}
+                  className="group flex min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-white/[0.10] px-5 transition-all duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.04] cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0EA5A0]"
                 >
                   {showImage ? (
                     <Image
@@ -325,6 +321,7 @@ export default function Brands({
                 </button>
               );
             })}
+            </div>
           </div>
         )}
 
@@ -332,8 +329,7 @@ export default function Brands({
         {activeTab === "groups" && groups.length > 0 && (
           <div
             role="tabpanel"
-            className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden"
-            style={{ backgroundColor: "var(--bg-card)" }}
+            className="rounded-xl border border-slate-200/90 dark:border-white/[0.12] bg-white dark:bg-white/[0.02] overflow-hidden"
           >
             {useGroupMarquee ? (
               <div className="logo-strip-marquee-mask scrollbar-thin">
@@ -346,23 +342,21 @@ export default function Brands({
                           key={group.id}
                           title={displayName}
                           aria-label={displayName}
-                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                         >
-                          <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
-                            <Image
-                              src={group.logoUrl}
-                              alt={displayName}
-                              width={220}
-                              height={96}
-                              className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
-                            />
-                          </span>
+                          <Image
+                            src={group.logoUrl}
+                            alt={displayName}
+                            width={220}
+                            height={96}
+                            className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:brightness-110 dark:contrast-[1.15] dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.45)] transition-transform duration-200 group-hover:scale-105"
+                          />
                         </div>
                       ) : (
                         <div
                           key={group.id}
                           title={displayName}
-                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                         >
                           <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
                             {displayName}
@@ -378,23 +372,21 @@ export default function Brands({
                         <div
                           key={`dup-${group.id}`}
                           title={displayName}
-                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          className="group flex h-24 sm:h-28 w-[230px] sm:w-[260px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                         >
-                          <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
-                            <Image
-                              src={group.logoUrl}
-                              alt=""
-                              width={220}
-                              height={96}
-                              className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
-                            />
-                          </span>
+                          <Image
+                            src={group.logoUrl}
+                            alt=""
+                            width={220}
+                            height={96}
+                            className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:brightness-110 dark:contrast-[1.15] dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.45)] transition-transform duration-200 group-hover:scale-105"
+                          />
                         </div>
                       ) : (
                         <div
                           key={`dup-${group.id}`}
                           title={displayName}
-                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          className="flex h-24 sm:h-28 w-[240px] sm:w-[270px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                         >
                           <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
                             {displayName}
@@ -414,23 +406,21 @@ export default function Brands({
                       key={group.id}
                       title={displayName}
                       aria-label={displayName}
-                      className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-slate-800 px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                      className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-white/[0.10] px-4 py-1 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                     >
-                      <span className="inline-flex items-center justify-center dark:bg-white/[0.08] dark:rounded-lg dark:px-3 dark:py-1">
-                        <Image
-                          src={group.logoUrl}
-                          alt={displayName}
-                          width={220}
-                          height={96}
-                          className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:contrast-[1.15] dark:brightness-110 transition-transform duration-200 group-hover:scale-105"
-                        />
-                      </span>
+                      <Image
+                        src={group.logoUrl}
+                        alt={displayName}
+                        width={220}
+                        height={96}
+                        className="h-20 md:h-24 w-auto max-w-[220px] object-contain contrast-[1.2] saturate-[1.3] dark:brightness-110 dark:contrast-[1.15] dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.45)] transition-transform duration-200 group-hover:scale-105"
+                      />
                     </div>
                   ) : (
                     <div
                       key={group.id}
                       title={displayName}
-                      className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-slate-800 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                      className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                     >
                       <span className="text-center text-base md:text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100 leading-snug">
                         {displayName}
@@ -447,12 +437,11 @@ export default function Brands({
         {activeTab === "partners" && (
           <div
             role="tabpanel"
-            className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden"
-            style={{ backgroundColor: "var(--bg-card)" }}
+            className="rounded-xl border border-slate-200/90 dark:border-white/[0.12] bg-white dark:bg-white/[0.02] overflow-hidden"
           >
             {/* Clean Single-Border Category Filter Pills */}
             <div
-              className="flex flex-wrap items-center justify-center gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800"
+              className="flex flex-wrap items-center justify-center gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-white/[0.10]"
               role="tablist"
               aria-label={t("tabPartners")}
             >
@@ -473,7 +462,7 @@ export default function Brands({
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0] ${
                       isSelected
                         ? "border-slate-900 bg-slate-900 text-white dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-300"
-                        : "border-slate-200/80 bg-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
+                        : "border-slate-200/90 bg-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/[0.12] dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
                     }`}
                   >
                     <Icon size={14} className="shrink-0" aria-hidden="true" />
@@ -507,7 +496,7 @@ export default function Brands({
                             key={partner.id}
                             title={partner.name}
                             aria-label={partner.name}
-                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                           >
                             <Image
                               src={partner.logoUrl}
@@ -521,7 +510,7 @@ export default function Brands({
                           <div
                             key={partner.id}
                             title={partner.name}
-                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                           >
                             <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
                               {partner.name}
@@ -536,7 +525,7 @@ export default function Brands({
                           <div
                             key={`dup-${partner.id}`}
                             title={partner.name}
-                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                            className="group flex h-24 sm:h-28 w-[200px] sm:w-[224px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                           >
                             <Image
                               src={partner.logoUrl}
@@ -550,7 +539,7 @@ export default function Brands({
                           <div
                             key={`dup-${partner.id}`}
                             title={partner.name}
-                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                            className="flex h-24 sm:h-28 w-[220px] sm:w-[240px] shrink-0 items-center justify-center border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                           >
                             <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
                               {partner.name}
@@ -572,7 +561,7 @@ export default function Brands({
                         key={partner.id}
                         title={partner.name}
                         aria-label={partner.name}
-                        className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        className="group flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                       >
                         <Image
                           src={partner.logoUrl}
@@ -586,7 +575,7 @@ export default function Brands({
                       <div
                         key={partner.id}
                         title={partner.name}
-                        className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/70 dark:border-slate-800/80 px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                        className="flex flex-1 min-w-0 h-24 sm:h-28 items-center justify-center border-b border-r border-slate-200/80 dark:border-white/[0.10] px-6 transition-colors duration-200 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                       >
                         <span className="text-center text-sm font-medium text-slate-700 dark:text-slate-200 leading-snug line-clamp-2">
                           {partner.name}
@@ -606,7 +595,7 @@ export default function Brands({
                       return (
                         <div
                           key={partner.id}
-                          className="group flex items-center gap-2.5 border-b border-r border-slate-200/70 dark:border-slate-800/80 px-5 py-3.5 transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
+                          className="group flex items-center gap-2.5 border-b border-r border-slate-200/80 dark:border-white/[0.10] px-5 py-3.5 transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                         >
                           <PartnerIcon
                             className="h-4 w-4 shrink-0 stroke-[1.75] text-slate-400 transition-colors group-hover:text-teal-600 dark:text-slate-500 dark:group-hover:text-teal-400"
@@ -622,7 +611,7 @@ export default function Brands({
                 </div>
 
                 {activePartnerList.length > TEXT_PARTNER_PREVIEW_LIMIT && (
-                  <div className="flex justify-center border-t border-slate-200/70 dark:border-slate-800/80 py-3">
+                  <div className="flex justify-center border-t border-slate-200/80 dark:border-white/[0.10] py-3">
                     <button
                       type="button"
                       onClick={() => setIsPartnerExpanded((prev) => !prev)}
@@ -648,11 +637,7 @@ export default function Brands({
 
         {/* Compact Interactive Strip: Sertifikat Kami */}
         <div
-          className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border px-4 py-3"
-          style={{
-            backgroundColor: "var(--bg-card)",
-            borderColor: "var(--border-color)",
-          }}
+          className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border border-slate-200/90 dark:border-white/[0.12] bg-white dark:bg-white/[0.02] px-4 py-3"
         >
           <span
             className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
