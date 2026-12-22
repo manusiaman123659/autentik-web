@@ -11,8 +11,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Wrench,
-  Download,
-  FileText,
 } from "lucide-react";
 import { getWhatsAppContact } from "@/lib/public-data";
 import { getResolvedB2BProduct } from "@/lib/public-b2b-products";
@@ -23,6 +21,7 @@ import ProductMediaTabs from "@/components/product/ProductMediaTabs";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
 import TechnicalDocsSection from "@/components/product/TechnicalDocsSection";
 import RfqButton from "@/components/product/RfqButton";
+import BrochurePreviewButton from "@/components/product/BrochurePreviewButton";
 import JsonLd from "@/components/seo/JsonLd";
 import { productSchema } from "@/lib/seo/jsonLd";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -243,17 +242,27 @@ export default async function ProductDetailPage({ params }: Props) {
                 {/* Row 2: RFQ (full-width, highlight) */}
                 <RfqButton productId={row.id} productName={row.name} displayName={display.name} />
 
-                {/* Row 3: Brosur (if available) */}
+                {/* Row 3: Brosur (if available — opens PDF Preview Modal before download) */}
                 {product.brochureUrl && (
-                  <a
-                    href={`${product.brochureUrl}?download=`}
-                    id="brochure-download-cta"
-                    className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#0EA5A0] hover:text-[#0EA5A0] transition-colors"
-                  >
-                    <FileText size={16} />
-                    {t("brochure")}
-                    <Download size={14} className="opacity-60" />
-                  </a>
+                  <BrochurePreviewButton
+                    url={product.brochureUrl}
+                    productName={display.name}
+                    buttonLabel={t("brochure")}
+                    modalLabels={{
+                      subtitle: t("brochureModal.subtitle"),
+                      openNewTab: t("brochureModal.openNewTab"),
+                      download: t("brochureModal.download"),
+                      close: t("brochureModal.close"),
+                      loading: t("brochureModal.loading"),
+                      errorTitle: t("brochureModal.errorTitle"),
+                      errorDescription: t("brochureModal.errorDescription"),
+                      previousPage: t("brochureModal.previousPage"),
+                      nextPage: t("brochureModal.nextPage"),
+                      zoomIn: t("brochureModal.zoomIn"),
+                      zoomOut: t("brochureModal.zoomOut"),
+                      pageIndicator: t("brochureModal.pageIndicator"),
+                    }}
+                  />
                 )}
 
                 {/* Row 4: Komponen marketplace (full-width, dark) */}
