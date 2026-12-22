@@ -16,7 +16,7 @@ export default async function AdminDashboardPage() {
   if (!admin) return null;
   if (!hasCapability(admin.role, "operations")) {
     return (
-      <div className="max-w-6xl space-y-6">
+      <div className="w-full space-y-6">
         <h1 className="text-2xl font-bold">Dashboard {ROLE_LABELS[admin.role]}</h1>
         <p>Pilih bagian konten yang ingin Anda kelola.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -68,7 +68,7 @@ export default async function AdminDashboardPage() {
   ];
 
   return (
-    <div className="max-w-6xl space-y-8">
+    <div className="w-full space-y-8">
       <header className="mb-2">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-2">
           Selamat datang{admin?.fullName ? `, ${admin.fullName}` : ""}
@@ -78,7 +78,7 @@ export default async function AdminDashboardPage() {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
         {statCards.filter((card) => card.label !== "Pendapatan Bulan Ini" || hasCapability(admin.role, "audit")).map((card) => {
           const Icon = card.icon;
           return (
@@ -103,7 +103,7 @@ export default async function AdminDashboardPage() {
         })}
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <RecentOrdersWidget orders={recentOrders} />
 
         <Card>

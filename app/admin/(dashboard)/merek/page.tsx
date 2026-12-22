@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function AdminMerekPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Merek"
         description="Merek produk yang tampil di strip brand halaman utama & filter /products (hanya status Aktif yang tampil publik)"

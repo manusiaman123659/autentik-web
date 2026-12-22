@@ -170,7 +170,8 @@ export default function AdminTopbar({
 
   return (
     <>
-      <header className="print:hidden sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-white/[0.08] dark:bg-slate-950/90">
+      <header className="print:hidden sticky top-0 z-30 flex h-16 box-border shrink-0 items-center border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-950/90">
+        <div className="flex w-full max-w-[1600px] mx-auto items-center justify-between gap-3">
         {/* Left: Mobile Hamburger + Breadcrumb */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <button
@@ -429,6 +430,7 @@ export default function AdminTopbar({
               </div>
             )}
           </div>
+        </div>
         </div>
       </header>
 

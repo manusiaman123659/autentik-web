@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function AdminLeadPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Lead WhatsApp"
         description="Tracking klik tombol WhatsApp dari halaman produk"

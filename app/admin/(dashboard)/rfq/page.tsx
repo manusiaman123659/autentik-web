@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function AdminRfqPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Permintaan Penawaran (RFQ)"
         description="Daftar permintaan penawaran dari pelanggan B2B"

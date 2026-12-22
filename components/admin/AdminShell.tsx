@@ -337,25 +337,37 @@ export default function AdminShell({
 
     return (
       <div className="flex flex-col h-full bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-200">
-        {/* Header Sidebar */}
+        {/* Header Sidebar (exact h-16 matching AdminTopbar) */}
         <div
-          className={`flex items-center h-16 border-b border-slate-200/80 dark:border-slate-800 shrink-0 ${
+          className={`flex items-center h-16 box-border border-b border-slate-200/80 dark:border-slate-800 shrink-0 ${
             isCollapsed ? "justify-center px-2" : "justify-between gap-2 px-4"
           }`}
         >
-          {!isCollapsed && (
-            <Link
-              href="/admin"
-              onClick={closeMenu}
-              className="flex items-center gap-2.5 min-w-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
-            >
-              <Image
-                src="/images/logo_aka/logo-autentik-transparent.png"
-                alt="Autentik"
-                width={32}
-                height={32}
-                className="h-8 w-8 object-contain shrink-0 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.14)]"
-              />
+          <Link
+            href="/admin"
+            onClick={closeMenu}
+            aria-label="Autentik Admin Panel"
+            onMouseEnter={
+              isCollapsed
+                ? (e) => {
+                    setFlyout(null);
+                    showTooltipFor("Autentik Admin", e.currentTarget);
+                  }
+                : undefined
+            }
+            onMouseLeave={isCollapsed ? () => setTooltip(null) : undefined}
+            className={`flex items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+              isCollapsed ? "justify-center" : "gap-2.5 min-w-0"
+            }`}
+          >
+            <Image
+              src="/images/logo_aka/logo-autentik-transparent.png"
+              alt="Autentik"
+              width={32}
+              height={32}
+              className="h-8 w-8 object-contain shrink-0 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.14)]"
+            />
+            {!isCollapsed && (
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
                   Autentik
@@ -364,31 +376,8 @@ export default function AdminShell({
                   Admin Panel
                 </p>
               </div>
-            </Link>
-          )}
-
-          {collapsedState !== null && (
-            <button
-              onClick={toggleCollapsed}
-              type="button"
-              aria-label={isCollapsed ? "Kembangkan bilah sisi" : "Ciutkan bilah sisi"}
-              aria-expanded={!isCollapsed}
-              aria-controls={`${prefix}-nav`}
-              onMouseEnter={
-                isCollapsed
-                  ? (e) => showTooltipFor("Kembangkan Menu", e.currentTarget)
-                  : undefined
-              }
-              onMouseLeave={isCollapsed ? () => setTooltip(null) : undefined}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal-500/30 bg-teal-50/70 text-teal-700 hover:bg-teal-100/80 dark:border-teal-400/25 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
-            >
-              {isCollapsed ? (
-                <ChevronRight size={17} aria-hidden="true" />
-              ) : (
-                <ChevronLeft size={17} aria-hidden="true" />
-              )}
-            </button>
-          )}
+            )}
+          </Link>
 
           {collapsedState === null && (
             <button
@@ -407,7 +396,7 @@ export default function AdminShell({
         <nav
           id={`${prefix}-nav`}
           aria-label="Menu utama admin"
-          className={`min-h-0 flex-1 overflow-y-auto scrollbar-thin py-3.5 space-y-1.5 ${
+          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin py-3.5 space-y-1.5 ${
             isCollapsed ? "px-2" : "px-3"
           }`}
         >
@@ -580,9 +569,9 @@ export default function AdminShell({
 
         {/* Compact Sidebar Footer: Autentik Admin + Version Badge */}
         <div
-          className={`shrink-0 border-t border-slate-200/80 dark:border-slate-800 py-3 ${
+          className={`shrink-0 border-t border-slate-200/80 dark:border-slate-800 py-3.5 ${
             isCollapsed
-              ? "px-2 flex justify-center"
+              ? "px-2 flex items-center justify-center"
               : "px-4 flex items-center justify-between gap-2"
           }`}
         >
@@ -591,7 +580,7 @@ export default function AdminShell({
               Autentik Admin
             </span>
           )}
-          <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+          <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
             {APP_VERSION}
           </span>
         </div>
@@ -606,11 +595,28 @@ export default function AdminShell({
       {/* Desktop Sidebar */}
       <aside
         aria-label="Bilah sisi admin"
-        className={`hidden lg:block print:hidden shrink-0 border-r border-slate-200/80 dark:border-slate-800 sticky top-0 h-dvh transition-[width] duration-200 ease-out motion-reduce:transition-none ${
+        className={`relative hidden lg:block print:hidden shrink-0 border-r border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 h-dvh transition-[width] duration-200 ease-in-out motion-reduce:transition-none ${
           collapsed ? "w-[72px]" : "w-64"
         }`}
       >
         {renderSidebar(collapsed)}
+
+        {/* Edge-Mounted Collapse / Expand Toggle */}
+        <button
+          onClick={toggleCollapsed}
+          type="button"
+          aria-label={collapsed ? "Kembangkan bilah sisi" : "Ciutkan bilah sisi"}
+          aria-expanded={!collapsed}
+          aria-controls={`${navigationId}-desktop-nav`}
+          title={collapsed ? "Kembangkan Menu" : "Ciutkan Menu"}
+          className="absolute -right-3 top-5 z-40 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-500 shadow-xs transition-colors duration-150 hover:border-teal-500/40 hover:bg-teal-50 hover:text-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-teal-400/40 dark:hover:bg-slate-800 dark:hover:text-teal-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+        >
+          {collapsed ? (
+            <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+          ) : (
+            <ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
+          )}
+        </button>
       </aside>
 
       {/* Mobile Slide-Over Drawer */}
@@ -756,7 +762,9 @@ export default function AdminShell({
           signingOut={signingOut}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+          <div className="w-full max-w-[1600px] mx-auto">{children}</div>
+        </main>
       </div>
     </div>
   );

@@ -33,7 +33,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Pesanan"
         description="Proses pesanan komponen: status pembayaran dan pengiriman"

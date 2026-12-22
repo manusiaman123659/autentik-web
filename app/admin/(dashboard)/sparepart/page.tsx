@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function AdminSparepartPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Katalog Komponen"
         description="Komponen yang tampil di Marketplace Komponen"

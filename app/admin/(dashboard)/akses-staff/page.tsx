@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function AdminStaffPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Profil & Akses Staff"
         description="Kelola peran dan status akun CMS, atau tambahkan staf dari akun terdaftar"

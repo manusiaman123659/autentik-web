@@ -31,7 +31,7 @@ export default async function AdminSectionPage({ params }: Props) {
   const Icon = SECTION_ICONS[meta.key];
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <Link
         href="/admin"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0EA5A0] hover:underline mb-6"

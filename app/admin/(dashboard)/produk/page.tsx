@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function AdminProdukPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Produk Utama (B2B)"
         description="Produk bertipe b2b_system yang tampil di halaman /products"

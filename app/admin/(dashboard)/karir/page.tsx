@@ -14,7 +14,7 @@ export default async function AdminKarirPage({ searchParams }: { searchParams: P
   const recruitmentUrl = await getRecruitmentUrlSetting();
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Karir"
         description="Arsip lowongan lokal. Lowongan publik berasal dari Recruitment API PT Autentik Karya Analitika; arsip ini tidak dipublikasikan sebagai fallback."

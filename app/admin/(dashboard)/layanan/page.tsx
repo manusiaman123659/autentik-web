@@ -11,7 +11,7 @@ export default async function AdminLayananPage() {
   const { bundle, migrationPending } = await getAdminServicesCms();
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <AdminPageHeader
         title="Manajemen Layanan"
         description="Kelola Hero, kartu keunggulan, daftar layanan, alur pelaksanaan, dan FAQ halaman /services dalam 3 bahasa (ID, EN, 中文)."

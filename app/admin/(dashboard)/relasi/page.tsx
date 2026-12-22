@@ -23,7 +23,7 @@ export default async function AdminRelasiPage() {
   ]);
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Tim, Mitra, Grup & Sertifikat"
         description="Kelola tim internal, grup perusahaan, partner, jaringan distribusi, dan dokumen sertifikat publik."

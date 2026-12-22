@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function AdminStokPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <PageHeader
         title="Stok & Varian"
         description="Atur jumlah stok komponen. Gunakan tombol +/- untuk penyesuaian cepat."
