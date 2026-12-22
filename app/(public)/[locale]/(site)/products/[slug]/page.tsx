@@ -260,7 +260,7 @@ export default async function ProductDetailPage({ params }: Props) {
                       nextPage: t("brochureModal.nextPage"),
                       zoomIn: t("brochureModal.zoomIn"),
                       zoomOut: t("brochureModal.zoomOut"),
-                      pageIndicator: t("brochureModal.pageIndicator"),
+                      pageAriaLabel: String(t.raw("brochureModal.pageAriaLabel")),
                     }}
                   />
                 )}

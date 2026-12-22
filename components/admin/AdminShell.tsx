@@ -15,26 +15,28 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  LogOut,
-  ExternalLink,
-  Menu,
   X,
-  Loader2,
   ChevronLeft,
   ChevronRight,
-  Sun,
-  Moon,
   Layers,
 } from "lucide-react";
 import packageJson from "@/package.json";
 import { getAdminNavGroups, type AdminNavGroup, type AdminUser } from "@/lib/admin-sections";
-import { ROLE_LABELS } from "@/lib/admin-permissions";
 import { GROUP_ICONS, SECTION_ICONS } from "@/components/admin/sectionIcons";
 import { createClient } from "@/utils/supabase/client";
-import { useAdminTheme } from "@/components/admin/AdminThemeProvider";
+import AdminTopbar from "@/components/admin/AdminTopbar";
+import type { AdminTopbarSummary } from "@/lib/admin-topbar-data";
+
+const DEFAULT_TOPBAR_SUMMARY: AdminTopbarSummary = {
+  pendingRfqCount: 0,
+  pendingOrdersCount: 0,
+  unreadInquiriesCount: 0,
+  notifications: [],
+};
 
 interface AdminShellProps {
   user: AdminUser;
+  topbarSummary?: AdminTopbarSummary;
   children: React.ReactNode;
 }
 
@@ -112,7 +114,11 @@ interface TooltipState {
   top: number;
 }
 
-export default function AdminShell({ user, children }: AdminShellProps) {
+export default function AdminShell({
+  user,
+  topbarSummary = DEFAULT_TOPBAR_SUMMARY,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -125,7 +131,6 @@ export default function AdminShell({ user, children }: AdminShellProps) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const previousOverflow = useRef<string | null>(null);
   const navigationId = useId();
-  const { theme, toggleTheme } = useAdminTheme();
 
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
@@ -573,128 +578,22 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           })}
         </nav>
 
-        {/* Utility Actions & Footer */}
-        <div className="shrink-0 border-t border-slate-200/80 dark:border-slate-800">
-          <div className={`py-2.5 space-y-1 ${isCollapsed ? "px-2" : "px-3"}`}>
-            <Link
-              href="/"
-              target="_blank"
-              aria-label={isCollapsed ? "Lihat Situs" : undefined}
-              onMouseEnter={
-                isCollapsed
-                  ? (e) => {
-                      setFlyout(null);
-                      showTooltipFor("Lihat Situs", e.currentTarget);
-                    }
-                  : undefined
-              }
-              onMouseLeave={isCollapsed ? () => setTooltip(null) : undefined}
-              className={itemClass(false, isCollapsed)}
-            >
-              <ExternalLink size={16} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span className="truncate">Lihat Situs</span>}
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={
-                isCollapsed
-                  ? theme === "dark"
-                    ? "Mode Terang"
-                    : "Mode Gelap"
-                  : undefined
-              }
-              onMouseEnter={
-                isCollapsed
-                  ? (e) => {
-                      setFlyout(null);
-                      showTooltipFor(
-                        theme === "dark" ? "Mode Terang" : "Mode Gelap",
-                        e.currentTarget,
-                      );
-                    }
-                  : undefined
-              }
-              onMouseLeave={isCollapsed ? () => setTooltip(null) : undefined}
-              className={itemClass(false, isCollapsed)}
-            >
-              {theme === "dark" ? (
-                <Sun size={16} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
-              ) : (
-                <Moon size={16} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
-              )}
-              {!isCollapsed && (
-                <span className="truncate">
-                  {theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={signingOut}
-              aria-label={isCollapsed ? "Keluar" : undefined}
-              onMouseEnter={
-                isCollapsed
-                  ? (e) => {
-                      setFlyout(null);
-                      showTooltipFor("Keluar", e.currentTarget);
-                    }
-                  : undefined
-              }
-              onMouseLeave={isCollapsed ? () => setTooltip(null) : undefined}
-              className={`flex min-h-10 items-center rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 transition-colors duration-150 disabled:opacity-60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 ${
-                isCollapsed
-                  ? "h-10 w-10 mx-auto justify-center"
-                  : "w-full justify-between px-3 py-2"
-              }`}
-            >
-              {isCollapsed ? (
-                signingOut ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <LogOut size={16} strokeWidth={1.85} />
-                )
-              ) : (
-                <>
-                  <span className="inline-flex items-center gap-2.5">
-                    {signingOut ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      <LogOut size={16} strokeWidth={1.85} />
-                    )}
-                    <span>Keluar</span>
-                  </span>
-                  <span className="inline-flex items-center rounded-md bg-teal-500/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
-                    {ROLE_LABELS[user.role]}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Sidebar Footer: Autentik Admin + Version Badge */}
-          <div
-            className={`border-t border-slate-200/80 dark:border-slate-800 py-2.5 ${
-              isCollapsed ? "px-2 flex justify-center" : "px-4 flex items-center justify-between gap-2"
-            }`}
-          >
-            {!isCollapsed && (
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
-                  Autentik Admin
-                </p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                  {user.email}
-                </p>
-              </div>
-            )}
-            <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-              {APP_VERSION}
+        {/* Compact Sidebar Footer: Autentik Admin + Version Badge */}
+        <div
+          className={`shrink-0 border-t border-slate-200/80 dark:border-slate-800 py-3 ${
+            isCollapsed
+              ? "px-2 flex justify-center"
+              : "px-4 flex items-center justify-between gap-2"
+          }`}
+        >
+          {!isCollapsed && (
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 truncate">
+              Autentik Admin
             </span>
-          </div>
+          )}
+          <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+            {APP_VERSION}
+          </span>
         </div>
       </div>
     );
@@ -846,42 +745,16 @@ export default function AdminShell({ user, children }: AdminShellProps) {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="lg:hidden print:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-          <button
-            ref={menuTrigger}
-            type="button"
-            aria-label="Buka menu"
-            aria-expanded={menuOpen}
-            aria-controls={`${navigationId}-drawer`}
-            onClick={openMenu}
-            className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
-          >
-            <Menu size={20} />
-          </button>
-          <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-            <Image
-              src="/images/logo_aka/logo-autentik-transparent.png"
-              alt="Autentik"
-              width={24}
-              height={24}
-              className="h-6 w-6 object-contain"
-            />
-            Autentik Admin
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-              className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <span className="inline-flex items-center rounded-md bg-teal-500/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">
-              {ROLE_LABELS[user.role]}
-            </span>
-          </div>
-        </header>
+        <AdminTopbar
+          user={user}
+          summary={topbarSummary}
+          menuTriggerRef={menuTrigger}
+          menuOpen={menuOpen}
+          navigationId={navigationId}
+          onOpenMenu={openMenu}
+          onLogout={handleLogout}
+          signingOut={signingOut}
+        />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
