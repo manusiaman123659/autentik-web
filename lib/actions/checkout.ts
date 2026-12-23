@@ -231,6 +231,8 @@ async function initializeMidtransPayment(
   }
 
   let redirectUrl: string;
+  let snapToken: string | null = null;
+  let paymentExpiresAt: string | null = null;
   try {
     const transaction = await createMidtransTransaction({
       orderCode: order.order_code,
@@ -240,6 +242,8 @@ async function initializeMidtransPayment(
       customerPhone: order.customer_phone ?? undefined,
     });
     redirectUrl = transaction.redirect_url;
+    snapToken = transaction.token;
+    paymentExpiresAt = transaction.expires_at;
   } catch (error) {
     const failure = classifyMidtransCreateFailure(error);
     if (failure.outcome === "definitive") {
@@ -270,6 +274,8 @@ async function initializeMidtransPayment(
         p_user_id: userId,
         p_claim_id: claimId,
         p_redirect_url: redirectUrl,
+        p_payment_expires_at: paymentExpiresAt,
+        p_snap_token: snapToken,
       });
       const outcome = getRpcOutcome(data);
       if (!error && ["finalized", "already_finalized"].includes(outcome ?? "")) {

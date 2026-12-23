@@ -21,5 +21,27 @@
   "noResults": "没有与“{query}”匹配的结果",
   "searchHint": "请尝试其他关键词，例如“Engineer”、“Talpha”或“招聘”",
   "searchSpecific": "使用关键词获取更精确的结果",
-  "escapeClose": "按 Esc 关闭"
+  "escapeClose": "按 Esc 关闭",
+  "orders": {
+    "continuePayment": "继续支付",
+    "continuingPayment": "正在检查支付状态...",
+    "cancelOrder": "取消订单",
+    "cancellingOrder": "正在取消...",
+    "payBefore": "请在以下时间内完成支付",
+    "paymentExpired": "支付时间已过期",
+    "cancelModalTitle": "确认取消订单？",
+    "cancelModalDesc": "订单 {code} 将被取消，商品库存将自动恢复。此操作无法撤销。",
+    "cancelReasonLabel": "取消原因（可选）",
+    "cancelReasons": {
+      "changeItems": "需要更改商品或数量",
+      "wrongAddress": "需要修改收货地址",
+      "changeMethod": "需要更换支付方式",
+      "changedMind": "暂时不想购买",
+      "other": "其他原因"
+    },
+    "keepOrder": "返回",
+    "confirmCancel": "确认取消订单",
+    "cancelUnexpectedError": "取消订单时发生错误，请重试。",
+    "continueUnexpectedError": "检查支付状态时发生错误，请重试。"
+  }
 }

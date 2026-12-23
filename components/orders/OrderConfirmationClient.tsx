@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import Link, { useRouter } from "@/i18n/navigation";
 import {
   CheckCircle2,
@@ -19,9 +20,16 @@ import {
 import type { OrderSnapshot } from "@/lib/order-snapshot";
 import { formatRupiah } from "@/lib/format";
 import { regenerateMidtransPayment } from "@/lib/actions/checkout";
+import {
+  continueOrderPayment,
+  syncExpiredOrderIfNeeded,
+} from "@/lib/actions/customerOrders";
+import type { CancelOrderDecision } from "@/lib/payments/customerOrderLifecycle";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
 import OptimizedImage from "@/components/ui/OptimizedImage";
 import OrderShippingInfo from "./OrderShippingInfo";
+import OrderCountdown from "./OrderCountdown";
+import CancelOrderModal from "./CancelOrderModal";
 
 type DbOrderItem = {
   product_name: string;
@@ -51,6 +59,9 @@ type DbOrder = {
   midtrans_redirect_url: string | null;
   midtrans_order_id: string | null;
   midtrans_init_state: string;
+  payment_expires_at?: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
   created_at: string;
   order_items: DbOrderItem[];
 };
@@ -116,7 +127,14 @@ export default function OrderConfirmationClient({
   paymentReturn: boolean;
 }) {
   const router = useRouter();
+  const tOrders = useTranslations("common.orders");
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
+  const [continuingPayment, setContinuingPayment] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: "info" | "error";
+    message: string;
+  } | null>(null);
   const [localInvoiceUrl, setLocalInvoiceUrl] = useState<string | null>(null);
   const [livePayment, setLivePayment] = useState<{ orderCode: string; status: string } | null>(null);
   const [liveOrder, setLiveOrder] = useState<{ orderCode: string; status: string } | null>(null);
@@ -200,21 +218,86 @@ export default function OrderConfirmationClient({
 
   const handleRegenerateInvoice = async () => {
     setGeneratingInvoice(true);
+    setActionFeedback(null);
     try {
       const result = await regenerateMidtransPayment(code);
       if (result.success && result.redirectUrl) {
         setLocalInvoiceUrl(result.redirectUrl);
-        window.location.href = result.redirectUrl;
+        window.location.assign(result.redirectUrl);
       } else {
-        alert(result.message || "Gagal membuat invoice. Silakan coba lagi.");
+        setActionFeedback({
+          type: "error",
+          message: result.message || "Gagal membuat tautan pembayaran. Silakan coba lagi.",
+        });
         if (result.recoveryRequired) router.refresh();
       }
     } catch (err) {
       console.error("[REGENERATE_INVOICE_CLIENT]", err);
-      alert("Terjadi kesalahan saat membuat link pembayaran. Silakan coba lagi atau hubungi admin.");
+      setActionFeedback({
+        type: "error",
+        message: "Terjadi kesalahan saat membuat tautan pembayaran. Silakan coba lagi atau hubungi tim kami.",
+      });
     } finally {
       setGeneratingInvoice(false);
     }
+  };
+
+  const handleContinuePayment = async () => {
+    if (continuingPayment) return;
+    setContinuingPayment(true);
+    setActionFeedback(null);
+    try {
+      const decision = await continueOrderPayment(code);
+      if (decision.success && decision.redirectUrl) {
+        setLocalInvoiceUrl(decision.redirectUrl);
+        window.location.assign(decision.redirectUrl);
+        return;
+      }
+      if (decision.outcome === "already_paid") {
+        setLivePayment({ orderCode: code, status: "paid" });
+        setLiveOrder({ orderCode: code, status: "processing" });
+        setActionFeedback({ type: "info", message: decision.message });
+        router.refresh();
+        return;
+      }
+      if (decision.outcome === "expired") {
+        setLivePayment({ orderCode: code, status: "failed" });
+        setLiveOrder({ orderCode: code, status: "cancelled" });
+        setActionFeedback({ type: "error", message: decision.message });
+        router.refresh();
+        return;
+      }
+      setActionFeedback({ type: "error", message: decision.message });
+      router.refresh();
+    } catch {
+      setActionFeedback({ type: "error", message: tOrders("continueUnexpectedError") });
+    } finally {
+      setContinuingPayment(false);
+    }
+  };
+
+  const handleCountdownExpired = useCallback(async () => {
+    const res = await syncExpiredOrderIfNeeded(code);
+    if (res.changed) {
+      if (res.paymentStatus) setLivePayment({ orderCode: code, status: res.paymentStatus });
+      if (res.status) setLiveOrder({ orderCode: code, status: res.status });
+      router.refresh();
+    }
+  }, [code, router]);
+
+  const handleCancelCompleted = (decision: CancelOrderDecision) => {
+    if (decision.outcome === "cancelled" || decision.outcome === "already_cancelled") {
+      setLivePayment({ orderCode: code, status: "failed" });
+      setLiveOrder({ orderCode: code, status: "cancelled" });
+      setActionFeedback({ type: "info", message: decision.message });
+    } else if (decision.outcome === "already_paid") {
+      setLivePayment({ orderCode: code, status: "paid" });
+      setLiveOrder({ orderCode: code, status: "processing" });
+      setActionFeedback({ type: "info", message: decision.message });
+    } else {
+      setActionFeedback({ type: "error", message: decision.message });
+    }
+    router.refresh();
   };
 
   const paymentBadge = needsPaymentFollowUp
@@ -700,44 +783,91 @@ export default function OrderConfirmationClient({
                       </div>
                     </div>
                   </div>
-                ) : effectiveInvoiceUrl ? (
-                  <a
-                    href={effectiveInvoiceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2.5 bg-[#0EA5A0] hover:bg-[#0D9E98] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow-md transition-all text-sm sm:text-base leading-snug"
-                  >
-                    <CreditCard className="h-5 w-5 shrink-0" />
-                    <span className="text-center">Bayar via Payment Gateway (QRIS, VA, CC)</span>
-                    <ExternalLink className="h-4 w-4 shrink-0 opacity-80" />
-                  </a>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleRegenerateInvoice}
-                    disabled={generatingInvoice}
-                    className="w-full flex items-center justify-center gap-2.5 bg-[#0EA5A0] hover:bg-[#0D9E98] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow-md transition-all text-sm sm:text-base leading-snug disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {generatingInvoice ? (
-                      <>
-                        <Loader2 className="h-5 w-5 animate-spin shrink-0" />
-                        <span>Membuat Link Pembayaran...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CreditCard className="h-5 w-5 shrink-0" />
-                        <span className="text-center">Bayar via Payment Gateway (QRIS, VA, CC)</span>
-                        <ExternalLink className="h-4 w-4 shrink-0 opacity-80" />
-                      </>
+                  <>
+                    {effectiveOrderStatus === "pending" && (
+                      <OrderCountdown
+                        expiresAt={dbOrder.payment_expires_at}
+                        createdAt={dbOrder.created_at}
+                        onExpired={() => void handleCountdownExpired()}
+                      />
                     )}
-                  </button>
+
+                    {actionFeedback && (
+                      <div
+                        className={`mb-4 rounded-xl border px-4 py-3 text-xs sm:text-sm ${
+                          actionFeedback.type === "error"
+                            ? "border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
+                            : "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800/70 dark:bg-teal-950/30 dark:text-teal-300"
+                        }`}
+                      >
+                        {actionFeedback.message}
+                      </div>
+                    )}
+
+                    <div className="space-y-3">
+                      {effectiveInvoiceUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleContinuePayment()}
+                          disabled={continuingPayment}
+                          className="w-full cursor-pointer flex items-center justify-center gap-2.5 bg-[#0EA5A0] hover:bg-[#0D9E98] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow-md transition-all text-sm sm:text-base leading-snug disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          {continuingPayment ? (
+                            <>
+                              <Loader2 className="h-5 w-5 animate-spin shrink-0" />
+                              <span>{tOrders("continuingPayment")}</span>
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="h-5 w-5 shrink-0" />
+                              <span className="text-center">{tOrders("continuePayment")}</span>
+                              <ExternalLink className="h-4 w-4 shrink-0 opacity-80" />
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleRegenerateInvoice}
+                          disabled={generatingInvoice}
+                          className="w-full cursor-pointer flex items-center justify-center gap-2.5 bg-[#0EA5A0] hover:bg-[#0D9E98] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow-md transition-all text-sm sm:text-base leading-snug disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          {generatingInvoice ? (
+                            <>
+                              <Loader2 className="h-5 w-5 animate-spin shrink-0" />
+                              <span>Membuat Tautan Pembayaran...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="h-5 w-5 shrink-0" />
+                              <span className="text-center">{tOrders("continuePayment")}</span>
+                              <ExternalLink className="h-4 w-4 shrink-0 opacity-80" />
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {effectiveOrderStatus === "pending" && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelModalOpen(true)}
+                          disabled={continuingPayment || generatingInvoice}
+                          className="w-full cursor-pointer flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800/70 dark:bg-slate-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <XCircle className="h-4 w-4 shrink-0" />
+                          <span>{tOrders("cancelOrder")}</span>
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
 
                 <div className="border-t mt-4 pt-4" style={{ borderColor: "var(--border-subtle)" }}>
                   <WhatsAppButton
                     number={waNumber}
-                     label="Hubungi Admin AKA"
-                     message={`Halo Admin AKA, saya ingin menanyakan pesanan komponen dengan nomor order ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
+                     label="Hubungi Tim PT Autentik Karya Analitika"
+                     message={`Halo Tim PT Autentik Karya Analitika, saya ingin menanyakan pesanan komponen dengan nomor pesanan ${snapshot.code} atas nama ${dbOrder?.customer_name ?? "-"}.`}
                     variant="button"
                     className="w-full px-6 py-3 rounded-xl text-sm"
                   />
@@ -758,6 +888,13 @@ export default function OrderConfirmationClient({
           </Link>
         </div>
       </div>
+
+      <CancelOrderModal
+        open={cancelModalOpen}
+        orderCode={code}
+        onClose={() => setCancelModalOpen(false)}
+        onCompleted={handleCancelCompleted}
+      />
     </div>
     </>
   );

@@ -3,14 +3,17 @@ import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getValidatedMidtransInquiry } from "@/lib/payments/midtransInquiry";
 import {
+  reconcileSinglePendingMidtransOrder,
   sweepStaleMidtransOrders,
   type OrderExpirySweepOptions,
   type OrderExpirySweepSummary,
+  type SingleOrderReconcileDependencies,
+  type SingleOrderReconcileOutcome,
   type StaleMidtransOrderCandidate,
 } from "@/lib/payments/orderExpirySweeper";
 
 const ORDER_SWEEP_SELECT =
-  "id, order_code, status, payment_status, payment_method, midtrans_order_id, midtrans_init_state, total, created_at, deleted_at";
+  "id, order_code, status, payment_status, payment_method, midtrans_order_id, midtrans_init_state, total, created_at, payment_expires_at, deleted_at";
 
 const INITIAL_BOOT_DELAY_MS = 60_000; // 60 detik setelah container siap
 const SWEEP_INTERVAL_MS = 30 * 60_000; // setiap 30 menit
@@ -33,6 +36,66 @@ function logSweeper(
   else console.log(payload);
 }
 
+function buildProductionSingleOrderDeps(): SingleOrderReconcileDependencies {
+  const admin = createAdminClient();
+  return {
+    inquireOrder(order) {
+      return getValidatedMidtransInquiry(order);
+    },
+    async applyNotification({
+      orderCode,
+      transactionStatus,
+      paidAt,
+      paymentType,
+    }) {
+      const { data, error } = await admin.rpc("handle_midtrans_notification", {
+        p_order_code: orderCode,
+        p_midtrans_status: transactionStatus,
+        p_payment_method: "midtrans",
+        p_paid_at: paidAt,
+        p_midtrans_payment_type: paymentType,
+      });
+      return {
+        applied: data === true,
+        errorCode: error?.code ?? null,
+      };
+    },
+    async setAutoCancelReason(orderId, reason) {
+      const { error } = await admin
+        .from("orders")
+        .update({ cancel_reason: reason })
+        .eq("id", orderId)
+        .eq("status", "cancelled")
+        .is("cancel_reason", null);
+
+      if (error) {
+        logSweeper("error", "order_expiry.cancel_reason_failed", {
+          orderId,
+          code: error.code ?? "unknown",
+        });
+      }
+    },
+    log: logSweeper,
+  };
+}
+
+/**
+ * Lazy expiration untuk satu pesanan pending Midtrans yang sudah melewati
+ * payment_expires_at (menggunakan helper rekonsiliasi yang sama dengan sweeper).
+ */
+export async function reconcileSingleOrderIfNeeded(
+  order: StaleMidtransOrderCandidate,
+  options: { abandonedBufferMs?: number } = {},
+): Promise<SingleOrderReconcileOutcome> {
+  return reconcileSinglePendingMidtransOrder(
+    order,
+    buildProductionSingleOrderDeps(),
+    {
+      abandonedBufferMs: options.abandonedBufferMs ?? 0,
+    },
+  );
+}
+
 /**
  * Menjalankan satu siklus rekonsiliasi pesanan Midtrans yang belum dibayar
  * menggunakan kredensial server (service_role + Midtrans Server Key).
@@ -41,10 +104,11 @@ export async function runProductionOrderExpirySweep(
   options: OrderExpirySweepOptions = {},
 ): Promise<OrderExpirySweepSummary> {
   const admin = createAdminClient();
+  const singleDeps = buildProductionSingleOrderDeps();
 
   const summary = await sweepStaleMidtransOrders(
     {
-      async listCandidates({ cutoffIso, limit }) {
+      async listCandidates({ cutoffIso, nowIso, limit }) {
         const { data, error } = await admin
           .from("orders")
           .select(ORDER_SWEEP_SELECT)
@@ -54,7 +118,7 @@ export async function runProductionOrderExpirySweep(
           .eq("payment_status", "pending")
           .is("deleted_at", null)
           .not("midtrans_order_id", "is", null)
-          .lte("created_at", cutoffIso)
+          .or(`payment_expires_at.lte.${nowIso},created_at.lte.${cutoffIso}`)
           .order("created_at", { ascending: true })
           .limit(limit);
 
@@ -67,46 +131,7 @@ export async function runProductionOrderExpirySweep(
 
         return (data ?? []) as StaleMidtransOrderCandidate[];
       },
-      inquireOrder(order) {
-        return getValidatedMidtransInquiry(order);
-      },
-      async applyNotification({
-        orderCode,
-        transactionStatus,
-        paidAt,
-        paymentType,
-      }) {
-        const { data, error } = await admin.rpc(
-          "handle_midtrans_notification",
-          {
-            p_order_code: orderCode,
-            p_midtrans_status: transactionStatus,
-            p_payment_method: "midtrans",
-            p_paid_at: paidAt,
-            p_midtrans_payment_type: paymentType,
-          },
-        );
-        return {
-          applied: data === true,
-          errorCode: error?.code ?? null,
-        };
-      },
-      async setAutoCancelReason(orderId, reason) {
-        const { error } = await admin
-          .from("orders")
-          .update({ cancel_reason: reason })
-          .eq("id", orderId)
-          .eq("status", "cancelled")
-          .is("cancel_reason", null);
-
-        if (error) {
-          logSweeper("error", "order_expiry.cancel_reason_failed", {
-            orderId,
-            code: error.code ?? "unknown",
-          });
-        }
-      },
-      log: logSweeper,
+      ...singleDeps,
     },
     options,
   );

@@ -21,5 +21,27 @@
   "noResults": "Tidak ada hasil yang cocok dengan “{query}”",
   "searchHint": "Coba kata kunci lain seperti “Engineer”, “Talpha”, atau “Karir”",
   "searchSpecific": "Gunakan kata kunci untuk hasil yang lebih spesifik",
-  "escapeClose": "Tekan Esc untuk menutup"
+  "escapeClose": "Tekan Esc untuk menutup",
+  "orders": {
+    "continuePayment": "Lanjutkan Pembayaran",
+    "continuingPayment": "Memeriksa Pembayaran...",
+    "cancelOrder": "Batalkan Pesanan",
+    "cancellingOrder": "Membatalkan...",
+    "payBefore": "Selesaikan pembayaran dalam",
+    "paymentExpired": "Batas waktu pembayaran berakhir",
+    "cancelModalTitle": "Batalkan Pesanan?",
+    "cancelModalDesc": "Pesanan {code} akan dibatalkan dan stok produk akan dikembalikan. Tindakan ini tidak dapat dibatalkan.",
+    "cancelReasonLabel": "Alasan pembatalan (opsional)",
+    "cancelReasons": {
+      "changeItems": "Ingin mengubah item atau jumlah pesanan",
+      "wrongAddress": "Ingin memperbaiki alamat pengiriman",
+      "changeMethod": "Ingin mengganti metode pembayaran",
+      "changedMind": "Berubah pikiran",
+      "other": "Alasan lainnya"
+    },
+    "keepOrder": "Kembali",
+    "confirmCancel": "Ya, Batalkan Pesanan",
+    "cancelUnexpectedError": "Terjadi kesalahan saat membatalkan pesanan. Silakan coba lagi.",
+    "continueUnexpectedError": "Terjadi kesalahan saat memeriksa pembayaran. Silakan coba lagi."
+  }
 }
