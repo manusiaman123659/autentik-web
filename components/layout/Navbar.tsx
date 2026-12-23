@@ -174,18 +174,16 @@ export default function Navbar() {
         <nav aria-label={common("menu")} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-3">
             {/* Logo */}
-            <Link href="/" aria-label={t("home")} className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]">
-              <div className="w-9 h-9 relative flex items-center justify-center rounded-full overflow-hidden bg-white p-1.5">
-                <Image
-                  src="/images/logo_aka/LOGO_AKA.jpg"
-                  alt={common("logo")}
-                  width={36}
-                  height={36}
-                  className="object-contain w-full h-full"
-                />
-              </div>
+            <Link href="/" aria-label={t("home")} className="flex min-h-11 shrink-0 items-center gap-2.5 sm:gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]">
+              <Image
+                src="/images/logo_aka/logo-autentik-transparent.png"
+                alt={common("logo")}
+                width={40}
+                height={40}
+                className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 object-contain dark:drop-shadow-[0_0_4px_rgba(255,255,255,0.16)]"
+              />
               <span
-                className="text-xl font-bold tracking-tight"
+                className="text-xl sm:text-[22px] font-bold tracking-tight leading-none"
                 style={{ color: "var(--text-primary)" }}
               >
                 Autentik

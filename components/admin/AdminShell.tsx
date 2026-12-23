@@ -365,7 +365,7 @@ export default function AdminShell({
               alt="Autentik"
               width={32}
               height={32}
-              className="h-8 w-8 object-contain shrink-0 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.14)]"
+              className="h-8 w-8 object-contain shrink-0 dark:drop-shadow-[0_0_4px_rgba(255,255,255,0.16)]"
             />
             {!isCollapsed && (
               <div className="min-w-0">

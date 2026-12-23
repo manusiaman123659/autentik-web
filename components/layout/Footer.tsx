@@ -1,8 +1,17 @@
 import Link from "@/i18n/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
 import { Mail } from "lucide-react";
 import { getPublicContactSettings } from "@/lib/public-data";
+import { getPublicFooterServices } from "@/lib/services-data";
+import { pickLocalizedText } from "@/lib/data/services-cms";
+import { isPublicLocale } from "@/i18n/locales";
+
+const MAX_FOOTER_SERVICES = 6;
+const FOOTER_LINK_CLASS =
+  "text-slate-400 text-sm hover:text-[#14B8A6] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70";
+const FOOTER_ICON_CLASS =
+  "w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70";
 
 const socialIconProps = {
   xmlns: "http://www.w3.org/2000/svg",
@@ -58,46 +67,48 @@ const socialIcons = {
   youtube: YoutubeIcon,
 };
 
-const footerLinks = {
-  quickLinks: [
-    { label: "footerPrivacy", href: "/privacy-policy" },
-    { label: "footerTerms", href: "/terms-of-service" },
-    { label: "footerAbout", href: "/about" },
-    { label: "footerResearch", href: "/research-partnership" },
-    { label: "distributors", href: "/distributors" },
-    { label: "footerCareers", href: "/careers" },
-    { label: "footerContact", href: "/contact" },
-  ],
-  services: [
-    { label: "iot", href: "/services#iot-monitoring" },
-    { label: "lab", href: "/services#lab-engineering" },
-    { label: "calibration", href: "/services#calibration" },
-    { label: "water", href: "/services#water-treatment" },
-  ],
-};
+const quickLinks = [
+  { label: "footerPrivacy", href: "/privacy-policy" },
+  { label: "footerTerms", href: "/terms-of-service" },
+  { label: "footerAbout", href: "/about" },
+  { label: "footerResearch", href: "/research-partnership" },
+  { label: "distributors", href: "/distributors" },
+  { label: "footerCareers", href: "/careers" },
+  { label: "footerContact", href: "/contact" },
+] as const;
 
 export default async function Footer() {
-  const t = await getTranslations("navigation");
-  const company = await getTranslations("company.footer");
-  const common = await getTranslations("common");
-  const { office, socials } = await getPublicContactSettings("id");
+  const [currentLocale, t, company, common, { office, socials }, activeServices] =
+    await Promise.all([
+      getLocale(),
+      getTranslations("navigation"),
+      getTranslations("company.footer"),
+      getTranslations("common"),
+      getPublicContactSettings("id"),
+      getPublicFooterServices(),
+    ]);
+  const locale = isPublicLocale(currentLocale) ? currentLocale : "id";
+  const visibleServices = activeServices.slice(0, MAX_FOOTER_SERVICES);
+  const hasMoreServices = activeServices.length > MAX_FOOTER_SERVICES;
+
   return (
     <footer style={{ backgroundColor: "#0B1F3A" }} className="text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Column 1: Brand */}
           <div className="space-y-4">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 relative flex items-center justify-center rounded-full overflow-hidden bg-white p-1.5">
-                <Image
-                  src="/images/logo_aka/LOGO_AKA.jpg"
-                  alt={common("logo")}
-                  width={36}
-                  height={36}
-                  className="object-contain w-full h-full"
-                />
-              </div>
-              <h3 className="text-xl font-bold text-white tracking-tight">Autentik</h3>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 sm:gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
+            >
+              <Image
+                src="/images/logo_aka/logo-autentik-transparent.png"
+                alt={common("logo")}
+                width={40}
+                height={40}
+                className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_0_4px_rgba(255,255,255,0.16)]"
+              />
+              <h3 className="text-xl sm:text-[22px] font-bold text-white tracking-tight leading-none">Autentik</h3>
             </Link>
             <p className="text-slate-300 text-sm leading-relaxed">
               PT Autentik Karya Analitika. {company("description")} Smart Technology is Yours.
@@ -111,12 +122,9 @@ export default async function Footer() {
               {t("quickLinks")}
             </h4>
             <ul className="space-y-2.5">
-              {footerLinks.quickLinks.map((link) => (
+              {quickLinks.map((link) => (
                 <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="text-slate-400 text-sm hover:text-[#14B8A6] transition-colors"
-                  >
+                  <Link href={link.href} className={FOOTER_LINK_CLASS}>
                     {t(link.label)}
                   </Link>
                 </li>
@@ -124,22 +132,46 @@ export default async function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Services */}
+          {/* Column 3: Services (Dinamis dari public.services Supabase) */}
           <div className="space-y-4">
             <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
               {t("footerServices")}
             </h4>
             <ul className="space-y-2.5">
-              {footerLinks.services.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="text-slate-400 text-sm hover:text-[#14B8A6] transition-colors"
-                  >
-                    {t(link.label)}
+              {visibleServices.length > 0 ? (
+                <>
+                  {visibleServices.map((service) => {
+                    const anchor = service.slug || service.id;
+                    const label = pickLocalizedText(service.title, locale);
+                    return (
+                      <li key={service.id}>
+                        <Link
+                          href={`/services#${anchor}`}
+                          className={FOOTER_LINK_CLASS}
+                        >
+                          {label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                  {hasMoreServices && (
+                    <li className="pt-1">
+                      <Link
+                        href="/services"
+                        className="text-teal-400 text-sm font-medium hover:text-teal-300 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
+                      >
+                        {t("viewAllServices")}
+                      </Link>
+                    </li>
+                  )}
+                </>
+              ) : (
+                <li>
+                  <Link href="/services" className={FOOTER_LINK_CLASS}>
+                    {t("viewAllServices")}
                   </Link>
                 </li>
-              ))}
+              )}
             </ul>
           </div>
 
@@ -158,7 +190,7 @@ export default async function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={social.label}
-                    className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
+                    className={FOOTER_ICON_CLASS}
                   >
                     <Icon size={16} />
                   </a>
@@ -168,7 +200,7 @@ export default async function Footer() {
                 <a
                   href={`mailto:${office.email}`}
                   aria-label={company("email")}
-                  className="w-9 h-9 rounded-md bg-white/10 hover:bg-[#0EA5A0] flex items-center justify-center transition-colors"
+                  className={FOOTER_ICON_CLASS}
                 >
                   <Mail size={16} />
                 </a>

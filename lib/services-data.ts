@@ -10,6 +10,7 @@ import {
   normalizeLocalizedList,
   normalizeLocalizedText,
   normalizeServiceIcon,
+  type LocalizedText,
   type ServiceFaqData,
   type ServiceHighlightData,
   type ServiceItemData,
@@ -17,6 +18,49 @@ import {
   type ServiceWorkflowData,
   type ServicesCmsBundle,
 } from "@/lib/data/services-cms";
+
+export interface PublicFooterServiceItem {
+  id: string;
+  slug: string;
+  title: LocalizedText;
+}
+
+/**
+ * Pembacaan ringan server-only khusus daftar layanan aktif untuk Footer.
+ * Mengikuti sort_order & is_active=true dari public.services, dengan fallback aman
+ * ke DEFAULT_SERVICES_LIST jika query gagal.
+ */
+export async function getPublicFooterServices(): Promise<PublicFooterServiceItem[]> {
+  try {
+    const supabase = createClient(await cookies());
+    const { data, error } = await supabase
+      .from("services")
+      .select("id, slug, title, sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      return DEFAULT_SERVICES_LIST.map((s) => ({
+        id: s.id,
+        slug: s.slug,
+        title: s.title,
+      }));
+    }
+
+    return (data ?? []).map((row) => ({
+      id: String(row.id ?? ""),
+      slug: String(row.slug ?? ""),
+      title: normalizeLocalizedText(row.title),
+    }));
+  } catch {
+    return DEFAULT_SERVICES_LIST.map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      title: s.title,
+    }));
+  }
+}
 
 function mapSettings(row: Record<string, unknown> | null | undefined): ServicePageSettingsData {
   if (!row) return DEFAULT_SERVICE_SETTINGS;

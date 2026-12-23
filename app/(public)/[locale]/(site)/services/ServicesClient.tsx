@@ -191,11 +191,11 @@ export default function ServicesClient({
               const numLabel = String(index + 1).padStart(2, "0");
 
               return (
-                <StaggerItem key={service.id}>
-                  <InteractiveCard className="rounded-xl border border-transparent px-3 sm:px-5 -mx-3 sm:-mx-5 my-1 hover:bg-slate-50/70 dark:hover:bg-white/[0.02] hover:shadow-none">
+                <StaggerItem key={service.id} className="py-2">
+                  <InteractiveCard className="rounded-xl border border-transparent hover:bg-slate-50/70 dark:hover:bg-white/[0.02] hover:shadow-none">
                     <article
                       id={service.slug || service.id}
-                      className="py-9 lg:py-11 grid gap-8 lg:grid-cols-[64px_1fr_1.1fr] lg:items-start"
+                      className="scroll-mt-24 rounded-xl px-4 sm:px-6 py-8 lg:py-10 grid gap-8 lg:grid-cols-[64px_1fr_1.1fr] lg:items-start transition-colors target:bg-teal-500/[0.06] target:ring-1 target:ring-teal-500/35 dark:target:bg-teal-400/[0.06] dark:target:ring-teal-400/35"
                     >
                       {/* Column 1: Index + Minimal Line Icon */}
                       <div className="flex items-center gap-3 lg:block">

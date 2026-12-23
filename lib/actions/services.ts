@@ -39,6 +39,7 @@ function slugify(value: string): string {
 }
 
 function revalidateServicesRoutes() {
+  revalidatePath("/[locale]", "layout");
   revalidatePath("/services");
   revalidatePath("/id/services");
   revalidatePath("/en/services");

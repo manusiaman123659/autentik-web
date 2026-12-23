@@ -26,10 +26,7 @@
   "quickLinks": "Quick Links",
   "footerServices": "Services",
   "connect": "Connect",
-  "iot": "IoT Telemetry & Monitoring",
-  "lab": "Lab Furniture & Engineering",
-  "calibration": "Calibration & Maintenance",
-  "water": "Water Treatment Systems",
+  "viewAllServices": "View All Services",
   "storeChannels": {
     "choose": "Choose a Purchasing Channel",
     "shopee": "Shopee",
