@@ -12,6 +12,7 @@ import {
   Package,
   CreditCard,
   XCircle,
+  Clock,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { formatRupiah } from "@/lib/format";
@@ -27,6 +28,10 @@ import {
 import type { CancelOrderDecision } from "@/lib/payments/customerOrderLifecycle";
 import OrderCountdown from "@/components/orders/OrderCountdown";
 import CancelOrderModal from "@/components/orders/CancelOrderModal";
+import {
+  countActiveUnpaidOrders,
+  notifyUnpaidOrdersChanged,
+} from "@/lib/orders/unpaidCount";
 
 type OrderRow = {
   id: string;
@@ -67,6 +72,7 @@ export default function OrderHistoryList() {
   const tOrders = useTranslations("common.orders");
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [continuingCode, setContinuingCode] = useState<string | null>(null);
   const [cancelTargetCode, setCancelTargetCode] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "info" | "error"; message: string } | null>(null);
@@ -80,6 +86,7 @@ export default function OrderHistoryList() {
     if (authError || !user) {
       setOrders([]);
       setLoading(false);
+      notifyUnpaidOrdersChanged(0);
       return;
     }
     const { data, error } = await supabase
@@ -92,7 +99,11 @@ export default function OrderHistoryList() {
       .order("created_at", { ascending: false });
 
     if (!error) {
-      setOrders((data ?? []) as OrderRow[]);
+      const nextOrders = (data ?? []) as OrderRow[];
+      const currentNow = Date.now();
+      setNowMs(currentNow);
+      setOrders(nextOrders);
+      notifyUnpaidOrdersChanged(countActiveUnpaidOrders(nextOrders, currentNow));
     }
     setLoading(false);
   }, [supabase]);
@@ -133,9 +144,13 @@ export default function OrderHistoryList() {
 
   const handleExpiredOrder = useCallback(
     async (orderCode: string) => {
+      const currentNow = Date.now();
+      setNowMs(currentNow);
       const res = await syncExpiredOrderIfNeeded(orderCode);
       if (res.changed) {
         await fetchOrders();
+      } else {
+        notifyUnpaidOrdersChanged();
       }
     },
     [fetchOrders],
@@ -148,6 +163,8 @@ export default function OrderHistoryList() {
     });
     await fetchOrders();
   };
+
+  const activeUnpaidCount = countActiveUnpaidOrders(orders, nowMs);
 
   if (loading) {
     return (
@@ -193,6 +210,21 @@ export default function OrderHistoryList() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+        {activeUnpaidCount > 0 && (
+          <div
+            role="status"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <Clock
+              size={16}
+              className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
+            />
+            <p className="leading-relaxed">
+              {tOrders("unpaidBanner", { count: activeUnpaidCount })}
+            </p>
+          </div>
+        )}
+
         {feedback && (
           <div
             className={`mb-4 rounded-xl border px-4 py-3 text-xs sm:text-sm ${

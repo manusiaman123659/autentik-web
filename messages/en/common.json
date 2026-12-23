@@ -42,6 +42,9 @@
     "keepOrder": "Go Back",
     "confirmCancel": "Yes, Cancel Order",
     "cancelUnexpectedError": "An error occurred while cancelling the order. Please try again.",
-    "continueUnexpectedError": "An error occurred while checking payment status. Please try again."
+    "continueUnexpectedError": "An error occurred while checking payment status. Please try again.",
+    "accountWithUnpaid": "Account: {name} ({count} unpaid orders)",
+    "unpaidBadgeLabel": "{count} orders awaiting payment",
+    "unpaidBanner": "You have {count} order(s) awaiting payment. Complete payment before the timer expires to avoid automatic cancellation."
   }
 }

@@ -42,6 +42,9 @@
     "keepOrder": "返回",
     "confirmCancel": "确认取消订单",
     "cancelUnexpectedError": "取消订单时发生错误，请重试。",
-    "continueUnexpectedError": "检查支付状态时发生错误，请重试。"
+    "continueUnexpectedError": "检查支付状态时发生错误，请重试。",
+    "accountWithUnpaid": "账户：{name}（{count} 笔待支付订单）",
+    "unpaidBadgeLabel": "{count} 笔待支付订单",
+    "unpaidBanner": "您有 {count} 笔订单等待支付。请在倒计时结束前完成支付，以免订单自动取消。"
   }
 }

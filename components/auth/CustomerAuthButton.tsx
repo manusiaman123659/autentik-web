@@ -1,8 +1,8 @@
 "use client";
 import { isCmsRole } from "@/lib/admin-permissions";
 
-import { useEffect, useRef, useState } from "react";
-import Link, { useRouter } from "@/i18n/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link, { usePathname, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
   LogIn,
@@ -14,6 +14,12 @@ import {
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import type { Session } from "@supabase/supabase-js";
+import {
+  fetchActiveUnpaidOrderCount,
+  formatUnpaidBadgeCount,
+  subscribeUnpaidOrdersChanged,
+  UNPAID_FOCUS_THROTTLE_MS,
+} from "@/lib/orders/unpaidCount";
 
 interface CustomerAuthButtonProps {
   variant?: "desktop" | "mobile";
@@ -28,13 +34,30 @@ export default function CustomerAuthButton({
   const common = useTranslations("common");
   const [loading, setLoading] = useState(true);
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [signedInUserId, setSignedInUserId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [unpaidCount, setUnpaidCount] = useState(0);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const lastUnpaidFetchRef = useRef<number>(0);
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = createClient();
+
+  const refreshUnpaidCount = useCallback(
+    async (userId: string) => {
+      lastUnpaidFetchRef.current = Date.now();
+      try {
+        const count = await fetchActiveUnpaidOrderCount(supabase, userId);
+        setUnpaidCount(count);
+      } catch {
+        // fail-silent: jangan tampilkan badge hantu
+      }
+    },
+    [supabase],
+  );
 
   useEffect(() => {
     let active = true;
@@ -51,17 +74,29 @@ export default function CustomerAuthButton({
       clearTimeout(profileTimer);
       setIsAdmin(false);
       setIsSignedIn(Boolean(session));
+      setSignedInUserId(userId);
       setDisplayName(session?.user.user_metadata?.full_name || session?.user.email?.split("@")[0] || "");
       setLoading(false);
-      if (!session) return;
+      if (!session || !userId) {
+        setUnpaidCount(0);
+        return;
+      }
 
       // Supabase SDK calls must run after the auth callback releases its lock.
       profileTimer = setTimeout(async () => {
         try {
-          const { data: profile, error } = await supabase.from("profiles")
-            .select("role, is_active").eq("id", userId).single();
+          const [{ data: profile, error }, count] = await Promise.all([
+            supabase
+              .from("profiles")
+              .select("role, is_active")
+              .eq("id", userId)
+              .single(),
+            fetchActiveUnpaidOrderCount(supabase, userId),
+          ]);
           if (active && revision === requestRevision && currentUserId === userId) {
+            lastUnpaidFetchRef.current = Date.now();
             setIsAdmin(!error && profile?.is_active === true && isCmsRole(profile.role));
+            setUnpaidCount(count);
           }
         } catch {
           if (active && revision === requestRevision) setIsAdmin(false);
@@ -84,6 +119,44 @@ export default function CustomerAuthButton({
       sub.subscription.unsubscribe();
     };
   }, [supabase]);
+
+  // Sinkronisasi instan lintas komponen (batal pesanan / lazy expire / checkout / lunas)
+  // serta re-fetch ringan saat window kembali fokus (throttle >= 30 detik) dan perpindahan rute.
+  useEffect(() => {
+    if (!signedInUserId) return;
+
+    const unsubscribe = subscribeUnpaidOrdersChanged((nextCount) => {
+      if (typeof nextCount === "number") {
+        lastUnpaidFetchRef.current = Date.now();
+        setUnpaidCount(Math.max(0, nextCount));
+        return;
+      }
+      void refreshUnpaidCount(signedInUserId);
+    });
+
+    const handleWindowFocus = () => {
+      if (Date.now() - lastUnpaidFetchRef.current < UNPAID_FOCUS_THROTTLE_MS) {
+        return;
+      }
+      void refreshUnpaidCount(signedInUserId);
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", handleWindowFocus);
+    };
+  }, [signedInUserId, refreshUnpaidCount]);
+
+  // Re-fetch ringan saat berpindah rute (mis. kembali dari checkout atau Midtrans)
+  useEffect(() => {
+    if (!signedInUserId) return;
+    if (Date.now() - lastUnpaidFetchRef.current < 2_000) return;
+    const timer = setTimeout(() => {
+      void refreshUnpaidCount(signedInUserId);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [pathname, signedInUserId, refreshUnpaidCount]);
 
   useEffect(() => {
     if (!dropdownOpen) return;
@@ -145,7 +218,14 @@ export default function CustomerAuthButton({
         <button
           ref={triggerRef}
           type="button"
-          aria-label={common("account", { name: displayName })}
+          aria-label={
+            unpaidCount > 0
+              ? common("orders.accountWithUnpaid", {
+                  name: displayName,
+                  count: unpaidCount,
+                })
+              : common("account", { name: displayName })
+          }
           aria-haspopup="menu"
           aria-expanded={dropdownOpen}
           aria-controls="customer-account-menu"
@@ -153,8 +233,14 @@ export default function CustomerAuthButton({
           className="flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium rounded-sm transition-colors hover:bg-[var(--bg-card-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5A0]"
           style={{ color: "var(--text-secondary)" }}
         >
-          <div className="w-7 h-7 rounded-full bg-[#0EA5A0]/15 flex items-center justify-center">
+          <div className="relative w-7 h-7 rounded-full bg-[#0EA5A0]/15 flex items-center justify-center">
             <User size={14} className="text-[#0EA5A0]" />
+            {unpaidCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-[var(--bg-primary)]"
+              />
+            )}
           </div>
           <ChevronDown size={14} className={`transition-transform ${dropdownOpen ? "rotate-180" : ""}`} />
         </button>
@@ -174,11 +260,21 @@ export default function CustomerAuthButton({
               href="/store/orders"
               role="menuitem"
               onClick={() => setDropdownOpen(false)}
-              className="flex min-h-11 items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-[var(--bg-card-hover)] focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
+              className="flex min-h-11 items-center justify-between gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-[var(--bg-card-hover)] focus-visible:outline-2 focus-visible:outline-[#0EA5A0]"
               style={{ color: "var(--text-secondary)" }}
             >
-              <ShoppingBag size={15} />
-              {t("orders")}
+              <span className="flex items-center gap-2.5">
+                <ShoppingBag size={15} />
+                {t("orders")}
+              </span>
+              {unpaidCount > 0 && (
+                <span
+                  aria-label={common("orders.unpaidBadgeLabel", { count: unpaidCount })}
+                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                >
+                  {formatUnpaidBadgeCount(unpaidCount)}
+                </span>
+              )}
             </Link>
             {isAdmin && (
               <Link
@@ -233,7 +329,15 @@ export default function CustomerAuthButton({
         }}
       >
         <ShoppingBag size={16} />
-        {t("orders")}
+        <span>{t("orders")}</span>
+        {unpaidCount > 0 && (
+          <span
+            aria-label={common("orders.unpaidBadgeLabel", { count: unpaidCount })}
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+          >
+            {formatUnpaidBadgeCount(unpaidCount)}
+          </span>
+        )}
       </Link>
       {isAdmin && (
         <Link

@@ -42,6 +42,9 @@
     "keepOrder": "Kembali",
     "confirmCancel": "Ya, Batalkan Pesanan",
     "cancelUnexpectedError": "Terjadi kesalahan saat membatalkan pesanan. Silakan coba lagi.",
-    "continueUnexpectedError": "Terjadi kesalahan saat memeriksa pembayaran. Silakan coba lagi."
+    "continueUnexpectedError": "Terjadi kesalahan saat memeriksa pembayaran. Silakan coba lagi.",
+    "accountWithUnpaid": "Akun: {name} ({count} pesanan belum dibayar)",
+    "unpaidBadgeLabel": "{count} pesanan menunggu pembayaran",
+    "unpaidBanner": "Anda memiliki {count} pesanan yang menunggu pembayaran. Selesaikan sebelum batas waktu berakhir agar pesanan tidak otomatis dibatalkan."
   }
 }

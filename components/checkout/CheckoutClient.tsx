@@ -28,6 +28,7 @@ import {
   SHIPPING_UNAVAILABLE_MESSAGE,
   type ShippingQuote,
 } from "@/lib/shipping";
+import { notifyUnpaidOrdersChanged } from "@/lib/orders/unpaidCount";
 
 const supabase = createSupabaseClient();
 
@@ -371,6 +372,7 @@ export default function CheckoutClient({ waNumber }: { waNumber?: string | null 
       }
       associateCheckoutIntentOrder(authData.user.id, intentScope, intent.key, result.orderCode, true);
       if (isDirectMode) setDirectItem(null);
+      notifyUnpaidOrdersChanged();
 
       // If Midtrans returned a redirect URL, redirect to payment page
       if (result.redirectUrl) {

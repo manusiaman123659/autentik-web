@@ -30,6 +30,7 @@ import OptimizedImage from "@/components/ui/OptimizedImage";
 import OrderShippingInfo from "./OrderShippingInfo";
 import OrderCountdown from "./OrderCountdown";
 import CancelOrderModal from "./CancelOrderModal";
+import { notifyUnpaidOrdersChanged } from "@/lib/orders/unpaidCount";
 
 type DbOrderItem = {
   product_name: string;
@@ -191,6 +192,7 @@ export default function OrderConfirmationClient({
             window.clearTimeout(timeout);
             setVerificationTimedOut(false);
             es.close();
+            notifyUnpaidOrdersChanged();
           }
         }
         if (data.status) {
@@ -257,6 +259,7 @@ export default function OrderConfirmationClient({
         setLivePayment({ orderCode: code, status: "paid" });
         setLiveOrder({ orderCode: code, status: "processing" });
         setActionFeedback({ type: "info", message: decision.message });
+        notifyUnpaidOrdersChanged();
         router.refresh();
         return;
       }
@@ -264,6 +267,7 @@ export default function OrderConfirmationClient({
         setLivePayment({ orderCode: code, status: "failed" });
         setLiveOrder({ orderCode: code, status: "cancelled" });
         setActionFeedback({ type: "error", message: decision.message });
+        notifyUnpaidOrdersChanged();
         router.refresh();
         return;
       }
@@ -281,7 +285,10 @@ export default function OrderConfirmationClient({
     if (res.changed) {
       if (res.paymentStatus) setLivePayment({ orderCode: code, status: res.paymentStatus });
       if (res.status) setLiveOrder({ orderCode: code, status: res.status });
+      notifyUnpaidOrdersChanged();
       router.refresh();
+    } else {
+      notifyUnpaidOrdersChanged();
     }
   }, [code, router]);
 
@@ -290,10 +297,12 @@ export default function OrderConfirmationClient({
       setLivePayment({ orderCode: code, status: "failed" });
       setLiveOrder({ orderCode: code, status: "cancelled" });
       setActionFeedback({ type: "info", message: decision.message });
+      notifyUnpaidOrdersChanged();
     } else if (decision.outcome === "already_paid") {
       setLivePayment({ orderCode: code, status: "paid" });
       setLiveOrder({ orderCode: code, status: "processing" });
       setActionFeedback({ type: "info", message: decision.message });
+      notifyUnpaidOrdersChanged();
     } else {
       setActionFeedback({ type: "error", message: decision.message });
     }
