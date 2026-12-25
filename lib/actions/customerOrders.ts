@@ -263,14 +263,19 @@ export async function syncExpiredOrderIfNeeded(
   orderCode: string,
 ): Promise<{ changed: boolean; status?: string; paymentStatus?: string }> {
   if (!orderCode || typeof orderCode !== "string") return { changed: false };
-  const { order } = await loadOwnedOrder(orderCode.trim());
+  const { user, order } = await loadOwnedOrder(orderCode.trim());
   if (
+    !user ||
     !order ||
     order.status !== "pending" ||
     order.payment_status !== "pending" ||
     order.payment_method !== "midtrans" ||
     order.midtrans_init_state !== "ready"
   ) {
+    return { changed: false };
+  }
+
+  if (!checkRateLimit(`order-sync:${user.id}`, 15, 60_000).allowed) {
     return { changed: false };
   }
 

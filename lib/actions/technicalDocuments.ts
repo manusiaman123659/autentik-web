@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -62,6 +62,17 @@ export async function submitDocLeadAndGetUrl(
   }
   if (Object.keys(lengthErrors).length > 0) {
     return { success: false, message: "Periksa kembali isian form.", errors: lengthErrors };
+  }
+
+  // Per-IP rate limit terlebih dahulu agar 1 pengirim spam tidak menghabiskan
+  // kuota global dan memblokir pengunjung sah lainnya.
+  const hdrs = await headers();
+  const clientIp =
+    hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    hdrs.get("x-real-ip")?.trim() ||
+    "unknown";
+  if (!checkRateLimit(`document-lead:ip:${clientIp}`, 5, 10 * 60_000).allowed) {
+    return { success: false, message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat." };
   }
 
   // Global circuit breaker per application instance; Server Actions return ActionResult, not HTTP 429.

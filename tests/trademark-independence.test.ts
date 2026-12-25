@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  hasPdfMagicBytes,
   resolveIndependentTrademarkMedia,
   safePortfolioDocumentUrl,
   safePortfolioImageUrl,
@@ -135,6 +136,11 @@ describe("Research & Partnership — Trademark Independence, PDF Support & Clean
       validatePortfolioDocumentFile({ type: "application/pdf", size: 20 * 1024 * 1024 }),
       null,
     );
+
+    // Validasi magic bytes "%PDF-" (5 byte pertama)
+    assert.equal(hasPdfMagicBytes(new TextEncoder().encode("%PDF-1.7")), true);
+    assert.equal(hasPdfMagicBytes(new TextEncoder().encode("<html>fake")), false);
+    assert.equal(hasPdfMagicBytes(new TextEncoder().encode("%PDF")), false);
   });
 
   it("bebas dari singkatan internal AKA pada seluruh terjemahan research.json (id, en, zh-CN)", () => {

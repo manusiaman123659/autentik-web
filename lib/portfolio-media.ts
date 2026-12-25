@@ -140,6 +140,20 @@ export function validatePortfolioDocumentFile(file: {
   return null;
 }
 
+/**
+ * Memeriksa 5 byte pertama file agar sesuai magic bytes dokumen PDF ("%PDF-").
+ */
+export function hasPdfMagicBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 && // %
+    bytes[1] === 0x50 && // P
+    bytes[2] === 0x44 && // D
+    bytes[3] === 0x46 && // F
+    bytes[4] === 0x2d // -
+  );
+}
+
 function parseSupabaseMediaPath(
   value: string,
   pattern: RegExp,

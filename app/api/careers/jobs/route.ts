@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getPublicCareerListings } from "@/lib/public-data";
+import { checkPublicRateLimit } from "@/lib/anti-spam";
 import type { MikaJobQueryParams } from "@/types/mika-career";
 
 function positiveInteger(value: string | null, fallback: number): number {
@@ -13,6 +14,29 @@ function optionalFilter(value: string | null): string | undefined {
 }
 
 export async function GET(request: NextRequest) {
+  const rateLimit = await checkPublicRateLimit(request, {
+    namespace: "careers:jobs",
+    ipLimit: 60,
+    ipWindowMs: 60_000,
+    globalLimit: 600,
+    globalWindowMs: 60_000,
+  });
+  if (!rateLimit.allowed) {
+    return Response.json(
+      {
+        success: false,
+        message: "Terlalu banyak permintaan. Silakan coba lagi beberapa saat.",
+      },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rateLimit.retryAfterSeconds),
+        },
+      },
+    );
+  }
+
   const searchParams = request.nextUrl.searchParams;
   const params: MikaJobQueryParams = {
     page: positiveInteger(searchParams.get("page"), 1),

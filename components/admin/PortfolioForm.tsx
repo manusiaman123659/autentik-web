@@ -11,6 +11,7 @@ import { savePortfolio } from "@/lib/actions/portfolio";
 import { portfolioSchema } from "@/lib/validations/portfolioSchema";
 import { PORTFOLIO_KINDS, PORTFOLIO_KIND_LABELS, type PortfolioRow, type PortfolioKind, type PortfolioStatus } from "@/lib/portfolio-types";
 import {
+  hasPdfMagicBytes,
   PORTFOLIO_IMAGE_TYPES,
   safePortfolioDocumentUrl,
   safePortfolioImageUrl,
@@ -175,6 +176,13 @@ export default function PortfolioForm({ initial }: { initial?: PortfolioRow }) {
     uploadLock.current = true;
     setPdfUploading(true);
     try {
+      // Validasi magic bytes "%PDF-" (5 byte pertama) sebelum upload ke Storage
+      const headerBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+      if (!hasPdfMagicBytes(headerBytes)) {
+        setPdfError("File tidak valid sebagai dokumen PDF (%PDF-).");
+        return;
+      }
+
       const supabase = createClient();
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) {
