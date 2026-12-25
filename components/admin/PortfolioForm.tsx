@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ExternalLink, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { Card, FieldError, inputClass, labelClass } from "@/components/admin/ui";
 import { useToast } from "@/components/admin/Toast";
 import ImageUploadField, { type ImageUploadPhase, type ImageUploadPreview } from "@/components/admin/ImageUploadField";
@@ -9,7 +10,13 @@ import { createClient } from "@/utils/supabase/client";
 import { savePortfolio } from "@/lib/actions/portfolio";
 import { portfolioSchema } from "@/lib/validations/portfolioSchema";
 import { PORTFOLIO_KINDS, PORTFOLIO_KIND_LABELS, type PortfolioRow, type PortfolioKind, type PortfolioStatus } from "@/lib/portfolio-types";
-import { PORTFOLIO_IMAGE_TYPES, safePortfolioImageUrl, validatePortfolioImageFile } from "@/lib/portfolio-media";
+import {
+  PORTFOLIO_IMAGE_TYPES,
+  safePortfolioDocumentUrl,
+  safePortfolioImageUrl,
+  validatePortfolioDocumentFile,
+  validatePortfolioImageFile,
+} from "@/lib/portfolio-media";
 import { logError } from "@/lib/logger";
 
 const textFields = [
@@ -29,6 +36,9 @@ export default function PortfolioForm({ initial }: { initial?: PortfolioRow }) {
   const [phase, setPhase] = useState<ImageUploadPhase>("idle");
   const [localPreview, setLocalPreview] = useState<ImageUploadPreview | null>(null);
   const [uploadError, setUploadError] = useState("");
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState("");
   const uploadLock = useRef(false);
   const saveLock = useRef(false);
@@ -41,10 +51,11 @@ export default function PortfolioForm({ initial }: { initial?: PortfolioRow }) {
     entryKind: initial?.entry_kind ?? "portfolio" as PortfolioKind,
     categoryLabel: initial?.category_label ?? "", organizationName: initial?.organization_name ?? "",
     imageUrl: initial?.image_url ?? "", imageAlt: initial?.image_alt ?? "", imageCaption: initial?.image_caption ?? "",
+    documentUrl: initial?.document_url ?? "",
     sourceReference: initial?.source_reference ?? "", status: initial?.status ?? "draft" as PortfolioStatus,
     sortOrder: initial?.sort_order ?? 0,
   });
-  const busy = pending || phase === "validating" || phase === "uploading";
+  const busy = pending || phase === "validating" || phase === "uploading" || pdfUploading;
   const altRequired = form.status === "published" && Boolean(form.imageUrl);
   const altError = errors.imageAlt || (altRequired && !form.imageAlt.trim() ? "Teks alternatif gambar wajib diisi untuk publikasi" : undefined);
 
@@ -153,6 +164,64 @@ export default function PortfolioForm({ initial }: { initial?: PortfolioRow }) {
     releasePreview(); setUploadError(""); setField("imageUrl", ""); setPhase("removed");
   }
 
+  async function uploadPdf(file: File) {
+    if (uploadLock.current || saveLock.current) return;
+    setPdfError("");
+    const invalid = validatePortfolioDocumentFile(file);
+    if (invalid) {
+      setPdfError(invalid);
+      return;
+    }
+    uploadLock.current = true;
+    setPdfUploading(true);
+    try {
+      const supabase = createClient();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) {
+        setPdfError("Sesi Anda berakhir. Silakan masuk kembali.");
+        return;
+      }
+      const path = `portfolio/${crypto.randomUUID()}/${crypto.randomUUID()}.pdf`;
+      const { error } = await supabase.storage
+        .from("media")
+        .upload(path, file, { contentType: "application/pdf", upsert: false });
+      if (error) throw error;
+      if (!mounted.current) return;
+      const { data } = supabase.storage.from("media").getPublicUrl(path);
+      if (!safePortfolioDocumentUrl(data.publicUrl)) {
+        throw new Error("URL dokumen PDF tidak valid");
+      }
+      setField("documentUrl", data.publicUrl);
+      toast("success", "Dokumen PDF diunggah. Simpan entri untuk menerapkan perubahan.");
+    } catch (error) {
+      if (!mounted.current) return;
+      const detail =
+        error && typeof error === "object"
+          ? (error as { code?: unknown; status?: unknown; statusCode?: unknown })
+          : {};
+      const status = Number(detail.status ?? detail.statusCode);
+      const denied = status === 403 || detail.code === "AccessDenied" || detail.code === "42501";
+      setPdfError(
+        denied
+          ? "Akun Anda belum memiliki akses untuk mengunggah PDF. Pastikan migrasi terbaru sudah diterapkan."
+          : "Dokumen PDF gagal diunggah. Periksa koneksi lalu coba lagi.",
+      );
+      logError("portfolio.pdf_upload", "PDF upload failed", {
+        status: Number.isFinite(status) ? status : undefined,
+      });
+    } finally {
+      uploadLock.current = false;
+      if (mounted.current) setPdfUploading(false);
+    }
+  }
+
+  function removePdf() {
+    if (uploadLock.current || saveLock.current) return;
+    setPdfError("");
+    setField("documentUrl", "");
+    if (pdfInputRef.current) pdfInputRef.current.value = "";
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (uploadLock.current || saveLock.current) return;
@@ -257,8 +326,119 @@ export default function PortfolioForm({ initial }: { initial?: PortfolioRow }) {
         <p className="text-xs text-slate-500">Media memakai bucket publik. URL gambar dapat diakses langsung meskipun entri Draft. Melepas gambar atau menghapus entri tidak menghapus file yang mungkin dipakai bersama.</p>
         </section>
       </Card>
+      <Card className="p-5 sm:p-6">
+        <section aria-label="Dokumen sertifikat PDF" className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Dokumen Sertifikat / Lampiran (PDF)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Opsional. Jika diisi, pengunjung dapat me-review dan mengunduh dokumen PDF langsung pada halaman Riset &amp; Kemitraan. Format PDF • Maks. 15 MB.
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={pdfInputRef}
+            id="portfolio-document-input"
+            type="file"
+            accept="application/pdf,.pdf"
+            disabled={busy}
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void uploadPdf(file);
+            }}
+          />
+
+          {safePortfolioDocumentUrl(form.documentUrl) ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-900/50">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-600 dark:text-red-400">
+                  <FileText size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    {decodeURIComponent(form.documentUrl.split("/").pop() || "dokumen.pdf")}
+                  </p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    Dokumen PDF terpasang
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={form.documentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#0EA5A0] hover:text-[#0EA5A0] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <ExternalLink size={13} />
+                  Buka PDF
+                </a>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#0EA5A0] hover:text-[#0EA5A0] disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Upload size={13} />
+                  Ganti PDF
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={removePdf}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-800/70 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/40"
+                >
+                  <Trash2 size={13} />
+                  Hapus
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => pdfInputRef.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (busy) return;
+                const file = e.dataTransfer.files?.[0];
+                if (file) void uploadPdf(file);
+              }}
+              className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/50 px-4 py-6 text-center transition-colors hover:border-[#0EA5A0] hover:bg-teal-50/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900/30 dark:hover:border-teal-500/60"
+            >
+              {pdfUploading ? (
+                <>
+                  <Loader2 size={22} className="animate-spin text-[#0EA5A0]" />
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Mengunggah dokumen PDF…
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Upload size={20} className="text-slate-400" />
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Klik atau seret file PDF sertifikat ke sini
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    PDF • Maks. 15 MB
+                  </span>
+                </>
+              )}
+            </button>
+          )}
+
+          {(pdfError || errors.documentUrl) && (
+            <FieldError message={pdfError || errors.documentUrl} />
+          )}
+        </section>
+      </Card>
       <button type="submit" disabled={busy} className="rounded-lg bg-[#0EA5A0] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0C8C87] disabled:opacity-50">
-        {phase === "validating" ? "Memeriksa gambar…" : phase === "uploading" ? "Mengunggah…" : pending ? "Menyimpan…" : "Simpan Entri"}
+        {phase === "validating" ? "Memeriksa gambar…" : phase === "uploading" || pdfUploading ? "Mengunggah…" : pending ? "Menyimpan…" : "Simpan Entri"}
       </button>
     </form>
   );

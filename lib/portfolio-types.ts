@@ -16,6 +16,7 @@ export interface PortfolioRow {
   image_url: string | null;
   image_alt: string | null;
   image_caption: string | null;
+  document_url: string | null;
   source_reference: string | null;
   status: PortfolioStatus;
   sort_order: number;

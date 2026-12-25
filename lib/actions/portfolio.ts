@@ -12,6 +12,10 @@ function refreshRoutes(id: string) {
   revalidatePath("/admin/portfolio");
   revalidatePath(`/admin/portfolio/${id}`);
   revalidatePath("/research-partnership");
+  revalidatePath("/[locale]/research-partnership", "page");
+  revalidatePath("/id/research-partnership");
+  revalidatePath("/en/research-partnership");
+  revalidatePath("/zh-CN/research-partnership");
 }
 
 export async function savePortfolio(input: unknown): Promise<ActionResult> {
@@ -36,6 +40,7 @@ export async function savePortfolio(input: unknown): Promise<ActionResult> {
     title: value.title, summary: value.summary, description: value.description,
     entry_kind: value.entryKind, category_label: value.categoryLabel, organization_name: value.organizationName,
     image_url: value.imageUrl, image_alt: value.imageAlt, image_caption: value.imageCaption,
+    document_url: value.documentUrl,
     source_reference: value.sourceReference, status, sort_order: value.sortOrder,
   };
   // Explicit INSERT for create and UPDATE by immutable UUID for edit; never title-based upsert.

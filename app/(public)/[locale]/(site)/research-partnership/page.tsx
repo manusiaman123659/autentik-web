@@ -14,6 +14,7 @@ import AnimatedElement from "@/components/ui/ScrollAnimations";
 import { developmentCapabilities } from "@/lib/data/research-partnership";
 import { listPublishedPortfolios } from "@/lib/portfolio-data";
 import PortfolioImage from "@/components/ui/PortfolioImage";
+import TrademarkGalleryClient from "@/components/research/TrademarkGalleryClient";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +39,6 @@ export default async function ResearchPartnershipPage() {
   const portfolios = entries.filter(entry => entry.entry_kind === "portfolio");
   const verifiedCollaborations = entries.filter(entry => entry.entry_kind === "collaboration");
   const registeredTrademarks = entries.filter(entry => entry.entry_kind === "trademark");
-  // Only deduplicate shared document figures; every trademark entry remains visible.
-  const trademarkDocuments = registeredTrademarks.filter((entry, index, all) => entry.image_url
-    && all.findIndex(other => other.image_url === entry.image_url) === index);
   return (
     <main className="flex-grow">
       <section className="relative overflow-hidden public-page-hero px-6 pb-24 pt-36 text-heading lg:px-16">
@@ -54,7 +52,7 @@ export default async function ResearchPartnershipPage() {
         <div className="absolute -right-20 top-8 h-80 w-80 rounded-full bg-[#0EA5A0]/10 blur-3xl" />
         <div className="relative mx-auto max-w-7xl">
           <AnimatedElement type="fade-up" className="max-w-4xl">
-            <div className="mb-6 flex items-center gap-3 text-[#14B8A6]">
+            <div className="mb-6 flex items-center gap-3 text-teal-700 dark:text-[#14B8A6]">
               <Handshake size={22} />
               <span className="text-xs font-bold uppercase tracking-[0.22em]">
                 {t("hero.eyebrow")}
@@ -198,46 +196,59 @@ export default async function ResearchPartnershipPage() {
       )}
 
       {registeredTrademarks.length > 0 && (
-        <section className="bg-[#0B1F3A] px-6 py-24 text-white lg:px-16">
+        <section
+          className="border-y px-6 py-24 lg:px-16"
+          style={{
+            backgroundColor: "var(--bg-primary)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
           <div className="mx-auto max-w-7xl">
             <AnimatedElement type="fade-up" className="mb-12 max-w-3xl">
-              <div className="mb-4 flex items-center gap-3 text-[#14B8A6]">
+              <div className="mb-4 flex items-center gap-3 text-teal-700 dark:text-[#14B8A6]">
                 <ShieldCheck size={22} />
                 <span className="text-xs font-bold uppercase tracking-[0.2em]">
                   {t("trademark.eyebrow")}
                 </span>
               </div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("trademark.title")}</h2>
-              <p className="mt-5 leading-relaxed text-slate-300">
+              <h2
+                className="text-3xl font-bold tracking-tight sm:text-4xl"
+                style={{ color: "var(--text-primary)" }}
+              >
+                {t("trademark.title")}
+              </h2>
+              <p
+                className="mt-5 leading-relaxed"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 {t("trademark.description")}
               </p>
             </AnimatedElement>
 
-            <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-              <AnimatedElement type="stagger" className="grid grid-cols-2 border-l border-t border-white/15">
-                {registeredTrademarks.map((trademark) => (
-                  <article key={trademark.id} className="border-b border-r border-white/15 p-5 sm:p-6">
-                    <p className="text-2xl font-black tracking-tight sm:text-3xl">{trademark.title}</p>
-                    <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-[#14B8A6]">
-                      {trademark.category_label || t("trademark.fallbackCategory")}
-                    </p>
-                    {trademark.summary !== trademark.category_label && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{trademark.summary}</p>}
-                    <div className="mt-5 text-xs text-slate-400">
-                      <p>{trademark.organization_name}</p>
-                    </div>
-                    <Description text={trademark.description} label={t("disclosure")} />
-                  </article>
-                ))}
-              </AnimatedElement>
-
-              {trademarkDocuments.length > 0 && (
-                <AnimatedElement type="stagger" className="space-y-5">
-                  {trademarkDocuments.map((document) => (
-                    <PortfolioImage key={document.image_url} src={document.image_url!} alt={document.image_alt!} caption={document.image_caption} failureLabel={t("imageUnavailable")} />
-                  ))}
-                </AnimatedElement>
-              )}
-            </div>
+            <TrademarkGalleryClient
+              trademarks={registeredTrademarks}
+              fallbackCategory={t("trademark.fallbackCategory")}
+              disclosureLabel={t("disclosure")}
+              imageUnavailableLabel={t("imageUnavailable")}
+              zoomLabel={t("trademark.zoomLabel")}
+              reviewPdfLabel={t("trademark.reviewPdfLabel")}
+              viewImageLabel={t("trademark.viewImageLabel")}
+              closeLabel={t("trademark.closeLabel")}
+              pdfLabels={{
+                subtitle: t("trademark.pdfModal.subtitle"),
+                openNewTab: t("trademark.pdfModal.openNewTab"),
+                download: t("trademark.pdfModal.download"),
+                close: t("trademark.closeLabel"),
+                loading: t("trademark.pdfModal.loading"),
+                errorTitle: t("trademark.pdfModal.errorTitle"),
+                errorDescription: t("trademark.pdfModal.errorDescription"),
+                previousPage: t("trademark.pdfModal.previousPage"),
+                nextPage: t("trademark.pdfModal.nextPage"),
+                zoomIn: t("trademark.pdfModal.zoomIn"),
+                zoomOut: t("trademark.pdfModal.zoomOut"),
+                pageAriaLabel: t("trademark.pdfModal.pageAriaLabel"),
+              }}
+            />
           </div>
         </section>
       )}

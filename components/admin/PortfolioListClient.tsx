@@ -46,10 +46,17 @@ export default function PortfolioListClient({ entries }: { entries: PortfolioRow
     </Card>}
     {filtered.length === 0 ? <EmptyState icon={<Handshake size={26} />} title="Belum ada entri yang cocok" description="Tambahkan entri baru atau sesuaikan pencarian." /> :
       <TableShell scrollLabel="Daftar Research dan Partnership">
-        <thead><tr><Th>Judul</Th><Th>Jenis</Th><Th>Status</Th><Th>Urutan</Th><Th>Aksi</Th></tr></thead>
+        <thead><tr><Th>Judul</Th><Th>Jenis</Th><Th>Media</Th><Th>Status</Th><Th>Urutan</Th><Th>Aksi</Th></tr></thead>
         <tbody>{(server ? filtered : filtered.slice((safePage - 1) * 8, safePage * 8)).map(entry => <tr key={entry.id}>
           <Td><Link className="font-semibold hover:text-[#0EA5A0]" href={server?.detailHref(entry.id) ?? `/admin/portfolio/${entry.id}`}>{entry.title}</Link></Td>
           <Td>{PORTFOLIO_KIND_LABELS[entry.entry_kind]}</Td>
+          <Td>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {entry.image_url && <Badge tone="teal" label="Gambar" />}
+              {entry.document_url && <Badge tone="blue" label="PDF" />}
+              {!entry.image_url && !entry.document_url && <span className="text-xs text-slate-400">—</span>}
+            </div>
+          </Td>
           <Td><Badge tone={statusTone(entry.status)} label={entry.status === "published" ? "Published" : "Draft"} /></Td>
           <Td>{entry.sort_order}</Td>
           <Td><div className="flex flex-wrap items-center gap-3 text-xs font-semibold">

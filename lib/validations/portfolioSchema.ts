@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { PORTFOLIO_KINDS } from "@/lib/portfolio-types";
-import { safePortfolioImageUrl } from "@/lib/portfolio-media";
+import {
+  safePortfolioDocumentUrl,
+  safePortfolioImageUrl,
+} from "@/lib/portfolio-media";
 
 const optionalText = (max: number) => z.string().max(max, `Maksimal ${max} karakter`).nullable().optional()
   .transform((value) => value == null || !value.trim() ? null : value);
@@ -14,8 +17,10 @@ export const portfolioSchema = z.object({
   description: z.string().max(10000, "Deskripsi maksimal 10.000 karakter").default(""),
   entryKind: z.enum(PORTFOLIO_KINDS, "Jenis tampilan tidak valid").default("portfolio"),
   categoryLabel: optionalText(80), organizationName: optionalText(200),
-  imageUrl: optionalText(2048).refine(value => value === null || safePortfolioImageUrl(value) !== null, "Gunakan gambar portfolio yang diunggah ke media AKA"),
-  imageAlt: optionalText(200), imageCaption: optionalText(300), sourceReference: optionalText(300),
+  imageUrl: optionalText(2048).refine(value => value === null || safePortfolioImageUrl(value) !== null, "Gunakan gambar portofolio yang diunggah ke media PT Autentik Karya Analitika"),
+  imageAlt: optionalText(200), imageCaption: optionalText(300),
+  documentUrl: optionalText(2048).refine(value => value === null || safePortfolioDocumentUrl(value) !== null, "Gunakan dokumen PDF portofolio yang valid"),
+  sourceReference: optionalText(300),
   status: portfolioStatusSchema.default("draft"),
   sortOrder: z.number().int("Urutan harus bilangan bulat").min(0).max(9999).default(0),
 }).superRefine((value, ctx) => {
